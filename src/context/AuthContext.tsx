@@ -103,22 +103,22 @@ function getDisplayName(firstName: string, lastName: string) {
   return [firstName.trim(), lastName.trim()].filter(Boolean).join(" ");
 }
 
+/** Login desligado durante os testes (ver o efeito abaixo). */
+const SKIP_LOGIN = true;
+
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const user = useSyncExternalStore(subscribeToSession, getSession, () => null);
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
-    // Desenvolvimento local: com NEXT_PUBLIC_DEV_SKIP_AUTH=1 no .env.local,
-    // entra direto com uma sessão de teste. Nunca ativa em produção.
-    if (
-      process.env.NODE_ENV === "development" &&
-      process.env.NEXT_PUBLIC_DEV_SKIP_AUTH === "1" &&
-      !getSession()
-    ) {
+    // Fase de testes: o login está desligado em todos os ambientes, inclusive
+    // no site publicado. Quem abre o app entra direto com uma sessão local.
+    // Para religar o login, mude SKIP_LOGIN para false.
+    if (SKIP_LOGIN && !getSession()) {
       setSession({
-        id: "dev-user",
-        name: "Dev",
-        email: "dev@oceanquiet.test",
+        id: "guest",
+        name: "Visitante",
+        email: "visitante@oceanquiet.local",
         createdAt: new Date().toISOString(),
       });
     }

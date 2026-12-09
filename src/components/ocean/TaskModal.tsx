@@ -1,5 +1,6 @@
 "use client";
 
+import { playUiSound } from "@/lib/ocean/ui-sound";
 import { useEffect, useRef, useState } from "react";
 import {
   Bold,
@@ -32,13 +33,13 @@ import type { Subtask, TaskBoard, TaskStatus } from "@/lib/ocean/types";
 
 const TASK_MODAL_COPY: Record<Locale, Record<string, string>> = {
   "pt-BR": {
-    editTask: "Editar tarefa", newTask: "Nova tarefa", favorite: "Favoritar", archivedDescription: "Esta tarefa está na lixeira. Restaure para voltar aos boards.", description: "Organize seu dia. Adicione os detalhes que fizerem sentido.", title: "Título", titlePlaceholder: "O que você precisa fazer?", date: "Data", status: "Status", category: "Categoria", board: "Onde está", schedule: "Horário na rotina deste dia", start: "Início", duration: "Duração", removeFromDay: "Tirar do dia", scheduleDescription: "Arraste o card para um horário na rotina do dia. Ele continua na lista. O horário é só um ponteiro.", taskDescription: "Descrição", bold: "Negrito", italic: "Itálico", underline: "Sublinhado", list: "Lista", table: "Tabela", descriptionPlaceholder: "Escreva os detalhes da tarefa...", subtasks: "Subtarefas", addSubtask: "Adicionar subtarefa", attachments: "Anexos", uploadSoon: "Upload em breve", attachFile: "Anexar arquivo", maxSoon: "(máx. 5MB, em breve)", pasteLink: "Colar um link", restore: "Restaurar", deleteForever: "Excluir para sempre", deleteConfirmation: "Excluir para sempre? Isso não pode ser desfeito.", delete: "Excluir", saveChanges: "Salvar alterações", saveTask: "Salvar tarefa", archive: "Arquivar", cancel: "Cancelar", "status.todo": "A fazer", "status.doing": "Fazendo", "status.done": "Feito", "status.blocked": "Bloqueado", "board.inbox": "Tarefas", "board.daily": "Foco de hoje", "board.weekly": "Foco da semana",
+    editTask: "Editar tarefa", newTask: "Nova tarefa", favorite: "Favoritar", archivedDescription: "Esta tarefa está na lixeira. Restaure para voltar aos boards.", description: "Organize seu dia. Adicione os detalhes que fizerem sentido.", title: "Título", titlePlaceholder: "O que você precisa fazer?", date: "Data", status: "Status", category: "Categoria", board: "Onde está", schedule: "Horário na rotina deste dia", start: "Início", duration: "Duração", removeFromDay: "Tirar do dia", scheduleDescription: "Arraste o card para um horário na rotina do dia. Ele sai das colunas de foco enquanto estiver lá, e volta se você arrastá-lo de volta.", taskDescription: "Descrição", bold: "Negrito", italic: "Itálico", underline: "Sublinhado", list: "Lista", table: "Tabela", descriptionPlaceholder: "Escreva os detalhes da tarefa...", subtasks: "Subtarefas", addSubtask: "Adicionar subtarefa", attachments: "Anexos", uploadSoon: "Upload em breve", attachFile: "Anexar arquivo", maxSoon: "(máx. 5MB, em breve)", pasteLink: "Colar um link", restore: "Restaurar", deleteForever: "Excluir para sempre", deleteConfirmation: "Excluir para sempre? Isso não pode ser desfeito.", delete: "Excluir", saveChanges: "Salvar alterações", saveTask: "Salvar tarefa", archive: "Arquivar", cancel: "Cancelar", "status.todo": "A fazer", "status.doing": "Fazendo", "status.done": "Feito", "status.blocked": "Bloqueado", "board.inbox": "Tarefas", "board.daily": "Foco de hoje", "board.weekly": "Foco da semana",
   },
   en: {
-    editTask: "Edit task", newTask: "New task", favorite: "Add to favorites", archivedDescription: "This task is in the trash. Restore it to return to the boards.", description: "Organize your day. Add the details that make sense.", title: "Title", titlePlaceholder: "What do you need to do?", date: "Date", status: "Status", category: "Category", board: "Location", schedule: "Time in this day’s routine", start: "Start", duration: "Duration", removeFromDay: "Remove from day", scheduleDescription: "Drag the card to a time in the day’s routine. It stays in the list; the time is only a pointer.", taskDescription: "Description", bold: "Bold", italic: "Italic", underline: "Underline", list: "List", table: "Table", descriptionPlaceholder: "Write task details...", subtasks: "Subtasks", addSubtask: "Add subtask", attachments: "Attachments", uploadSoon: "Upload coming soon", attachFile: "Attach file", maxSoon: "(max. 5MB, coming soon)", pasteLink: "Paste a link", restore: "Restore", deleteForever: "Delete forever", deleteConfirmation: "Delete forever? This cannot be undone.", delete: "Delete", saveChanges: "Save changes", saveTask: "Save task", archive: "Archive", cancel: "Cancel", "status.todo": "To do", "status.doing": "In progress", "status.done": "Done", "status.blocked": "Blocked", "board.inbox": "Tasks", "board.daily": "Today’s focus", "board.weekly": "Weekly focus",
+    editTask: "Edit task", newTask: "New task", favorite: "Add to favorites", archivedDescription: "This task is in the trash. Restore it to return to the boards.", description: "Organize your day. Add the details that make sense.", title: "Title", titlePlaceholder: "What do you need to do?", date: "Date", status: "Status", category: "Category", board: "Location", schedule: "Time in this day’s routine", start: "Start", duration: "Duration", removeFromDay: "Remove from day", scheduleDescription: "Drag the card to a time in the day’s routine. It leaves the focus columns while it is there, and comes back if you drag it out again.", taskDescription: "Description", bold: "Bold", italic: "Italic", underline: "Underline", list: "List", table: "Table", descriptionPlaceholder: "Write task details...", subtasks: "Subtasks", addSubtask: "Add subtask", attachments: "Attachments", uploadSoon: "Upload coming soon", attachFile: "Attach file", maxSoon: "(max. 5MB, coming soon)", pasteLink: "Paste a link", restore: "Restore", deleteForever: "Delete forever", deleteConfirmation: "Delete forever? This cannot be undone.", delete: "Delete", saveChanges: "Save changes", saveTask: "Save task", archive: "Archive", cancel: "Cancel", "status.todo": "To do", "status.doing": "In progress", "status.done": "Done", "status.blocked": "Blocked", "board.inbox": "Tasks", "board.daily": "Today’s focus", "board.weekly": "Weekly focus",
   },
   es: {
-    editTask: "Editar tarea", newTask: "Nueva tarea", favorite: "Agregar a favoritos", archivedDescription: "Esta tarea está en la papelera. Restáurala para volver a los paneles.", description: "Organiza tu día. Añade los detalles que tengan sentido.", title: "Título", titlePlaceholder: "¿Qué necesitas hacer?", date: "Fecha", status: "Estado", category: "Categoría", board: "Dónde está", schedule: "Horario en la rutina de este día", start: "Inicio", duration: "Duración", removeFromDay: "Quitar del día", scheduleDescription: "Arrastra la tarjeta a un horario de la rutina del día. Sigue en la lista; el horario es solo una referencia.", taskDescription: "Descripción", bold: "Negrita", italic: "Cursiva", underline: "Subrayado", list: "Lista", table: "Tabla", descriptionPlaceholder: "Escribe los detalles de la tarea...", subtasks: "Subtareas", addSubtask: "Agregar subtarea", attachments: "Adjuntos", uploadSoon: "Carga disponible pronto", attachFile: "Adjuntar archivo", maxSoon: "(máx. 5 MB, pronto)", pasteLink: "Pegar un enlace", restore: "Restaurar", deleteForever: "Eliminar para siempre", deleteConfirmation: "¿Eliminar para siempre? No se puede deshacer.", delete: "Eliminar", saveChanges: "Guardar cambios", saveTask: "Guardar tarea", archive: "Archivar", cancel: "Cancelar", "status.todo": "Por hacer", "status.doing": "En curso", "status.done": "Hecho", "status.blocked": "Bloqueado", "board.inbox": "Tareas", "board.daily": "Enfoque de hoy", "board.weekly": "Enfoque semanal",
+    editTask: "Editar tarea", newTask: "Nueva tarea", favorite: "Agregar a favoritos", archivedDescription: "Esta tarea está en la papelera. Restáurala para volver a los paneles.", description: "Organiza tu día. Añade los detalles que tengan sentido.", title: "Título", titlePlaceholder: "¿Qué necesitas hacer?", date: "Fecha", status: "Estado", category: "Categoría", board: "Dónde está", schedule: "Horario en la rutina de este día", start: "Inicio", duration: "Duración", removeFromDay: "Quitar del día", scheduleDescription: "Arrastra la tarjeta a un horario de la rutina del día. Sale de las columnas de enfoque mientras esté allí y vuelve si la arrastras de vuelta.", taskDescription: "Descripción", bold: "Negrita", italic: "Cursiva", underline: "Subrayado", list: "Lista", table: "Tabla", descriptionPlaceholder: "Escribe los detalles de la tarea...", subtasks: "Subtareas", addSubtask: "Agregar subtarea", attachments: "Adjuntos", uploadSoon: "Carga disponible pronto", attachFile: "Adjuntar archivo", maxSoon: "(máx. 5 MB, pronto)", pasteLink: "Pegar un enlace", restore: "Restaurar", deleteForever: "Eliminar para siempre", deleteConfirmation: "¿Eliminar para siempre? No se puede deshacer.", delete: "Eliminar", saveChanges: "Guardar cambios", saveTask: "Guardar tarea", archive: "Archivar", cancel: "Cancelar", "status.todo": "Por hacer", "status.doing": "En curso", "status.done": "Hecho", "status.blocked": "Bloqueado", "board.inbox": "Tareas", "board.daily": "Enfoque de hoy", "board.weekly": "Enfoque semanal",
   },
 };
 
@@ -245,7 +246,7 @@ export default function TaskModal({
             onChange={(e) => setTitle(e.target.value)}
             placeholder={copy.titlePlaceholder}
             disabled={isArchived}
-            className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-indigo-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+            className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-primary dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
           />
         </div>
 
@@ -257,7 +258,7 @@ export default function TaskModal({
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
               disabled={isArchived}
-              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-indigo-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-primary dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
             />
           </div>
           <div>
@@ -266,7 +267,7 @@ export default function TaskModal({
               value={status}
               onChange={(e) => setStatus(e.target.value as TaskStatus)}
               disabled={isArchived}
-              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-indigo-400 bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-primary bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
             >
               {(["todo", "doing", "done", "blocked"] as TaskStatus[]).map((key) => (
                 <option key={key} value={key}>
@@ -284,7 +285,7 @@ export default function TaskModal({
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
               disabled={isArchived}
-              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-indigo-400 bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-primary bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
             >
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -299,7 +300,7 @@ export default function TaskModal({
               value={board}
               onChange={(e) => setBoard(e.target.value as TaskBoard)}
               disabled={isArchived}
-              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-indigo-400 bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-primary bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
             >
               {(["inbox", "daily", "weekly"] as TaskBoard[]).map((key) => (
                 <option key={key} value={key}>
@@ -322,7 +323,7 @@ export default function TaskModal({
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}
                     disabled={isArchived}
-                    className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 outline-none focus:border-indigo-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+                    className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 outline-none focus:border-primary dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
                   />
                 </div>
                 <div className="flex-1 min-w-[110px]">
@@ -331,7 +332,7 @@ export default function TaskModal({
                     value={duration}
                     onChange={(e) => setDuration(Number(e.target.value))}
                     disabled={isArchived}
-                    className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 outline-none focus:border-indigo-400 bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+                    className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 outline-none focus:border-primary bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
                   >
                     {DURATION_OPTIONS.map((o) => (
                       <option key={o.value} value={o.value}>
@@ -396,14 +397,14 @@ export default function TaskModal({
           </div>
           {subtasks.length > 0 && (
             <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden mb-2 dark:bg-gray-800">
-              <div className="h-full bg-indigo-500 transition-all duration-300" style={{ width: `${subtaskProgress}%` }} />
+              <div className="h-full bg-primary transition-all duration-300" style={{ width: `${subtaskProgress}%` }} />
             </div>
           )}
           <div className="space-y-1.5 mb-2">
             {subtasks.map((s) => (
               <div key={s.id} className="flex items-center gap-2 group">
-                <button type="button" onClick={() => toggleSub(s.id)} className="flex-shrink-0 text-gray-300 hover:text-indigo-500" disabled={isArchived}>
-                  {s.done ? <CircleCheck size={16} className="text-indigo-500" /> : <Circle size={16} />}
+                <button type="button" onClick={() => toggleSub(s.id)} className="flex-shrink-0 text-gray-300 hover:text-primary" disabled={isArchived}>
+                  {s.done ? <CircleCheck size={16} className="text-primary" /> : <Circle size={16} />}
                 </button>
                 <span className={`flex-1 text-sm ${s.done ? "text-gray-400 line-through" : "text-gray-700 dark:text-gray-300"}`}>{s.title}</span>
                 {!isArchived && (
@@ -421,7 +422,7 @@ export default function TaskModal({
                 onChange={(e) => setNewSubtask(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addSubtask())}
                 placeholder={copy.addSubtask}
-                className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 outline-none focus:border-indigo-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+                className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 outline-none focus:border-primary dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
               />
               <button type="button" onClick={addSubtask} className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-white/5 flex-shrink-0">
                 <Plus size={15} />
@@ -482,7 +483,7 @@ export default function TaskModal({
                 restoreTask(task.id);
                 onClose();
               }}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/85"
             >
               {copy.restore}
             </button>
@@ -502,13 +503,14 @@ export default function TaskModal({
           <>
             <button
               onClick={save}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/85"
             >
               {isEdit ? copy.saveChanges : copy.saveTask}
             </button>
             {task && (
               <button
                 onClick={() => {
+                  playUiSound("trash");
                   archiveTask(task.id);
                   onClose();
                 }}

@@ -3,15 +3,18 @@
 import {
   ArrowUp,
   Calendar,
-  Circle,
-  CircleCheck,
   GripVertical,
   ListChecks,
   Paperclip,
   Star,
-  Trash2,
 } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { cn } from "@/lib/utils";
+import { duration, ease, spring } from "@/lib/ocean/motion";
+import { playUiSound } from "@/lib/ocean/ui-sound";
+import CompleteCheck from "./CompleteCheck";
+import { useDragFeel } from "./DragFeel";
 import { useI18n } from "@/context/LanguageContext";
 import type { Locale } from "@/i18n/translations";
 import { useTasks } from "@/context/TasksContext";
@@ -20,6 +23,7 @@ import { setDragTaskId } from "@/lib/ocean/drag";
 import { TASK_DRAG_MIME } from "@/lib/ocean/types";
 import type { Task } from "@/lib/ocean/types";
 import StatusBadge from "./StatusBadge";
+import TrashAction from "./TrashAction";
 
 type Variant = "board" | "list" | "priority";
 
@@ -61,12 +65,19 @@ export default function TaskCard({
   const copy = CARD_COPY[locale];
   const cat = getCategory(task.categoryId);
   const didDrag = useRef(false);
+  const reduce = useReducedMotion();
+  const { begin, draggingId, landingId } = useDragFeel();
+  const isDone = task.status === "done";
+  const isPickedUp = draggingId === task.id;
+  const isLanding = landingId === task.id;
+  const [glow, setGlow] = useState(0);
 
-  const handleDragStart = (e: React.DragEvent) => {
+  const handleDragStart = (e: React.DragEvent<HTMLDivElement>) => {
     didDrag.current = true;
     e.dataTransfer.setData(TASK_DRAG_MIME, task.id);
     e.dataTransfer.setData("text/plain", task.id);
     e.dataTransfer.effectAllowed = "copyMove";
+    begin(task.id, e.currentTarget, e);
     setDraggingTaskId(task.id);
     setDragTaskId(task.id);
     onDragStart?.(task.id);
@@ -86,141 +97,168 @@ export default function TaskCard({
     onOpen(task.id);
   };
 
-  const stop = (e: React.MouseEvent) => e.stopPropagation();
+  const handleToggleDone = () => {
+    if (!isDone) {
+      setGlow((n) => n + 1);
+      playUiSound("complete");
+    } else {
+      playUiSound("uncomplete");
+    }
+    toggleDone(task.id);
+  };
+
+  // The card's place in its list. Neighbours glide when a card arrives or
+  // leaves; the card itself fades to a soft slot while it is being carried.
+  const shellProps = {
+    layout: reduce ? false : ("position" as const),
+    transition: { layout: spring.layout },
+    initial: reduce ? false : { opacity: 0, scale: 0.98 },
+    animate: { opacity: isLanding ? 0 : 1, scale: 1 },
+    exit: reduce ? undefined : { opacity: 0, scale: 0.98, transition: { duration: duration.quick, ease: ease.out } },
+    "data-task-card": task.id,
+  };
+
+  const title = (
+    <span
+      className={cn(
+        "oq-strike",
+        isDone ? "oq-strike-on text-muted-foreground" : variant === "priority" ? "text-foreground" : "text-foreground/90",
+      )}
+    >
+      {task.title}
+    </span>
+  );
 
   if (variant === "list") {
     return (
+      <motion.div {...shellProps} className="relative">
+        <div
+          draggable={draggable}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+          onClick={handleClick}
+          className={cn(
+            "group relative flex items-center gap-3 px-5 py-3.5 cursor-pointer",
+            "transition-[background-color,opacity,transform] duration-[var(--oq-dur-quick)] ease-[var(--oq-ease-out)]",
+            "hover:bg-foreground/[0.035]",
+            task.favorite && "bg-primary/[0.05]",
+            isPickedUp && "opacity-30 scale-[0.985]",
+          )}
+        >
+          {draggable && <GripVertical size={15} className="flex-shrink-0 cursor-grab text-muted-foreground/45" />}
+          <CompleteCheck done={isDone} onToggle={handleToggleDone} label={copy.markDone} size={17} />
+          <span className="min-w-0 flex-1 truncate text-sm">{title}</span>
+          <StatusBadge status={task.status} />
+          {task.subtasks.length > 0 && (
+            <span className="inline-flex flex-shrink-0 items-center gap-1 text-xs text-muted-foreground">
+              <ListChecks size={12} />
+              {task.subtasks.filter((s) => s.done).length}/{task.subtasks.length}
+            </span>
+          )}
+          {task.dueDate && (
+            <span className="inline-flex flex-shrink-0 items-center gap-1 text-xs text-muted-foreground">
+              <Calendar size={12} />
+              {formatDueLabel(task.dueDate, dateLocale)}
+            </span>
+          )}
+          <CardActions
+            task={task}
+            showPrioritize={showPrioritize}
+            onToggleFavorite={() => toggleFavorite(task.id)}
+            onPrioritize={() => prioritize(task.id)}
+            onArchive={() => archiveTask(task.id)}
+          />
+          <CompletionGlow trigger={glow} />
+        </div>
+      </motion.div>
+    );
+  }
+
+  return (
+    <motion.div {...shellProps} className="relative">
       <div
         draggable={draggable}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
         onClick={handleClick}
-        className={`group flex items-center gap-3 px-5 py-3.5 hover:bg-gray-50/60 dark:hover:bg-white/[0.03] cursor-pointer ${
-          task.favorite ? "bg-amber-50/40 dark:bg-amber-500/5" : ""
-        }`}
+        className={cn(
+          "group relative overflow-hidden rounded-xl border bg-card p-3 backdrop-blur-md",
+          "cursor-grab active:cursor-grabbing",
+          "transition-[transform,border-color,background-color,opacity] duration-[var(--oq-dur-quick)] ease-[var(--oq-ease-out)]",
+          "hover:-translate-y-px hover:border-primary/35 hover:bg-secondary/80",
+          task.favorite ? "border-primary/30" : "border-border/70",
+          isPickedUp && "opacity-30 scale-[0.98] border-dashed border-primary/50 hover:translate-y-0",
+        )}
       >
-        {draggable && <GripVertical size={15} className="text-gray-300 flex-shrink-0 cursor-grab" />}
-        <button
-          onClick={(e) => {
-            stop(e);
-            toggleDone(task.id);
-          }}
-          className="flex-shrink-0 text-gray-300 hover:text-indigo-500"
-          aria-label={copy.markDone}
-        >
-          {task.status === "done" ? (
-            <CircleCheck size={17} className="text-indigo-500" />
-          ) : (
-            <Circle size={17} />
-          )}
-        </button>
-        <span
-          className={`flex-1 min-w-0 text-sm truncate ${
-            task.status === "done" ? "text-gray-400 line-through" : "text-gray-700 dark:text-gray-300"
-          }`}
-        >
-          {task.title}
-        </span>
-        <StatusBadge status={task.status} />
-        {task.subtasks.length > 0 && (
-          <span className="inline-flex items-center gap-1 text-xs text-gray-400 flex-shrink-0">
-            <ListChecks size={12} />
-            {task.subtasks.filter((s) => s.done).length}/{task.subtasks.length}
+        <div className="flex items-start gap-2.5">
+          {draggable && <GripVertical size={14} className="mt-0.5 flex-shrink-0 text-muted-foreground/45" />}
+          <span className="mt-px">
+            <CompleteCheck done={isDone} onToggle={handleToggleDone} label={copy.markDone} size={17} />
           </span>
-        )}
-        {task.dueDate && (
-          <span className="inline-flex items-center gap-1 text-xs text-gray-400 flex-shrink-0">
-            <Calendar size={12} />
-            {formatDueLabel(task.dueDate, dateLocale)}
-          </span>
-        )}
-        <CardActions
-          task={task}
-          showPrioritize={showPrioritize}
-          onToggleFavorite={() => toggleFavorite(task.id)}
-          onPrioritize={() => prioritize(task.id)}
-          onArchive={() => archiveTask(task.id)}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div
-      draggable={draggable}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-      onClick={handleClick}
-      className={`group rounded-xl border bg-white p-3 cursor-grab active:cursor-grabbing hover:shadow-sm transition-shadow dark:bg-white/[0.03] ${
-        task.favorite
-          ? "border-amber-200 dark:border-amber-500/30"
-          : "border-gray-200 dark:border-gray-800"
-      }`}
-    >
-      <div className="flex items-start gap-2">
-        {draggable && <GripVertical size={14} className="mt-0.5 text-gray-300 flex-shrink-0" />}
-        <button
-          onClick={(e) => {
-            stop(e);
-            toggleDone(task.id);
-          }}
-          className="mt-0.5 flex-shrink-0 text-gray-300 hover:text-indigo-500"
-          aria-label={copy.markDone}
-        >
-          {task.status === "done" ? (
-            <CircleCheck size={16} className="text-indigo-500" />
-          ) : (
-            <Circle size={16} />
-          )}
-        </button>
-        <div className="flex-1 min-w-0">
-          <p
-            className={`text-sm leading-snug ${
-              task.status === "done"
-                ? "text-gray-400 line-through"
-                : variant === "priority"
-                  ? "text-black dark:text-white/90"
-                  : "text-gray-700 dark:text-gray-300"
-            }`}
-          >
-            {task.title}
-          </p>
-          <div className="flex items-center gap-2 mt-2 flex-wrap">
-            {cat && (
-              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${cat.color.badge}`}>
-                {cat.name}
-              </span>
-            )}
-            <StatusBadge status={task.status} />
-            {task.dueDate && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-gray-400">
-                <Calendar size={11} />
-                {formatDueLabel(task.dueDate, dateLocale)}
-              </span>
-            )}
-            {task.subtasks.length > 0 && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-gray-400">
-                <ListChecks size={11} />
-                {task.subtasks.filter((s) => s.done).length}/{task.subtasks.length}
-              </span>
-            )}
-            {task.links.length > 0 && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-gray-400">
-                <Paperclip size={11} />
-                {task.links.length}
-              </span>
-            )}
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium leading-snug">{title}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {cat && (
+                <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${cat.color.badge}`}>
+                  {cat.name}
+                </span>
+              )}
+              <StatusBadge status={task.status} />
+              {task.dueDate && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <Calendar size={11} />
+                  {formatDueLabel(task.dueDate, dateLocale)}
+                </span>
+              )}
+              {task.subtasks.length > 0 && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <ListChecks size={11} />
+                  {task.subtasks.filter((s) => s.done).length}/{task.subtasks.length}
+                </span>
+              )}
+              {task.links.length > 0 && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <Paperclip size={11} />
+                  {task.links.length}
+                </span>
+              )}
+            </div>
           </div>
+          <CardActions
+            task={task}
+            showPrioritize={showPrioritize}
+            onToggleFavorite={() => toggleFavorite(task.id)}
+            onPrioritize={() => prioritize(task.id)}
+            onArchive={() => archiveTask(task.id)}
+          />
         </div>
-        <CardActions
-          task={task}
-          showPrioritize={showPrioritize}
-          onToggleFavorite={() => toggleFavorite(task.id)}
-          onPrioritize={() => prioritize(task.id)}
-          onArchive={() => archiveTask(task.id)}
-        />
+        <CompletionGlow trigger={glow} />
       </div>
-    </div>
+    </motion.div>
+  );
+}
+
+/**
+ * A wash of the scene's light that sweeps across the card once when a task is
+ * completed, like moonlight passing over water.
+ */
+function CompletionGlow({ trigger }: { trigger: number }) {
+  const reduce = useReducedMotion();
+  if (reduce || trigger === 0) return null;
+  return (
+    <motion.span
+      key={trigger}
+      aria-hidden
+      className="pointer-events-none absolute inset-0 rounded-[inherit]"
+      style={{
+        background:
+          "linear-gradient(100deg, transparent 0%, color-mix(in srgb, var(--oq-accent) 22%, transparent) 45%, color-mix(in srgb, var(--oq-accent) 8%, transparent) 60%, transparent 100%)",
+        backgroundSize: "220% 100%",
+      }}
+      initial={{ backgroundPositionX: "120%", opacity: 1 }}
+      animate={{ backgroundPositionX: "-60%", opacity: 0 }}
+      transition={{ duration: duration.calm * 2, ease: ease.drift, opacity: { duration: duration.calm * 2, ease: [0.6, 0, 0.8, 0.4] } }}
+    />
   );
 }
 
@@ -250,7 +288,7 @@ function CardActions({
         className={`p-0.5 rounded ${
           task.favorite
             ? "text-amber-500"
-            : "text-gray-300 opacity-0 group-hover:opacity-100 hover:text-amber-500"
+            : "text-muted-foreground/60 opacity-0 group-hover:opacity-100 hover:text-amber-400"
         } transition-opacity`}
         aria-label={task.favorite ? copy.unfavorite : copy.favorite}
         title={task.favorite ? copy.unfavorite : copy.favorite}
@@ -263,24 +301,14 @@ function CardActions({
             stop(e);
             onPrioritize();
           }}
-          className="p-0.5 rounded text-gray-300 opacity-0 group-hover:opacity-100 hover:text-indigo-600 transition-opacity"
+          className="p-0.5 rounded text-muted-foreground/60 opacity-0 group-hover:opacity-100 hover:text-primary transition-opacity"
           aria-label={copy.prioritize}
           title={copy.prioritizeTitle}
         >
           <ArrowUp size={14} />
         </button>
       )}
-      <button
-        onClick={(e) => {
-          stop(e);
-          onArchive();
-        }}
-        className="p-0.5 rounded text-gray-300 opacity-0 group-hover:opacity-100 hover:text-rose-500 transition-opacity"
-        aria-label={copy.archive}
-        title={copy.archiveTitle}
-      >
-        <Trash2 size={14} />
-      </button>
+      <TrashAction show={task.status === "done"} onTrash={onArchive} size={13} />
     </div>
   );
 }

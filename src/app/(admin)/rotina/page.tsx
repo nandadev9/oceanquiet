@@ -56,12 +56,14 @@ export default function RotinaPage() {
           <DayTimeline date={date} onDateChange={setDate} onOpenTask={openTask} />
           <PriorityColumn
             board="daily"
+            date={date}
             title={t("routine.focusToday")}
             emptyText={t("routine.emptyFocusToday")}
             onOpenTask={openTask}
           />
           <PriorityColumn
             board="weekly"
+            date={date}
             title={t("routine.focusWeekly")}
             emptyText={t("routine.emptyFocusWeekly")}
             onOpenTask={openTask}

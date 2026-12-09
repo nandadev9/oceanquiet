@@ -1,4 +1,4 @@
-import { Outfit } from 'next/font/google';
+import { Figtree, Montserrat } from 'next/font/google';
 import type { Metadata } from "next";
 import './globals.css';
 import "flatpickr/dist/flatpickr.css";
@@ -7,9 +7,22 @@ import { ThemeProvider } from '@/context/ThemeContext';
 import { TasksProvider } from '@/context/TasksContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { LanguageProvider } from '@/context/LanguageContext';
+import { DragFeelProvider } from '@/components/ocean/DragFeel';
 
-const outfit = Outfit({
-  subsets: ["latin"],
+// UI voice: Figtree, a warm humanist sans that stays legible at small sizes.
+// Moment voice: Montserrat, friendly and round (Headspace-like), reserved for
+// scene names, greetings and rare "breath" moments (never labels or data).
+const uiFont = Figtree({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-figtree",
+  display: "swap",
+});
+
+const displayFont = Montserrat({
+  subsets: ["latin", "latin-ext"],
+  weight: ["500", "600", "700"],
+  variable: "--font-montserrat",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -28,13 +41,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR">
-      <body className={`${outfit.className} dark:bg-gray-900`}>
+    <html lang="pt-BR" className={`dark ${uiFont.variable} ${displayFont.variable}`}>
+      <body className="font-sans dark:bg-gray-900">
         <ThemeProvider>
           <LanguageProvider>
             <AuthProvider>
               <SidebarProvider>
-                <TasksProvider>{children}</TasksProvider>
+                <TasksProvider>
+                  <DragFeelProvider>{children}</DragFeelProvider>
+                </TasksProvider>
               </SidebarProvider>
             </AuthProvider>
           </LanguageProvider>

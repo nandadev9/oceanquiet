@@ -1,10 +1,14 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme {
   --font-*: initial;
-  --font-outfit: Outfit, sans-serif;
+  /* Fonts are loaded by next/font in src/app/layout.tsx. */
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-moment: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-outfit: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
 
   --breakpoint-*: initial;
   --breakpoint-2xsm: 375px;
@@ -188,7 +192,7 @@
     cursor: pointer;
   }
   body {
-    @apply relative font-normal font-outfit z-1 bg-gray-50;
+    @apply relative font-normal font-sans z-1 bg-gray-50;
   }
 }
 
@@ -749,4 +753,310 @@ span.flatpickr-weekday,
     0 1px 2px 0 rgba(16, 24, 40, 0.06);
   opacity: 0.8;
   cursor: grabbing; /* Changes the cursor to indicate dragging */
+}
+
+/*
+ * OceanQuiet scene system
+ *
+ * A scene owns the application's mode, palette and ambient artwork. The
+ * ThemeProvider writes these variables at runtime; the Ocean Quiet values
+ * below are the SSR-safe first frame while a saved preference is loading.
+ */
+:root {
+  color-scheme: dark;
+  --oq-page: #050b18;
+  --oq-surface: #0c1b30;
+  --oq-surface-strong: #132641;
+  --oq-border: #24445f;
+  --oq-text: #f6f1df;
+  --oq-muted: #abc3d9;
+  --oq-accent: #f4c866;
+  --oq-accent-strong: #e18a42;
+  --oq-accent-soft: #263b58;
+  --oq-accent-contrast: #071426;
+  --oq-sidebar: #071323;
+  --oq-focus-ring: rgba(244, 200, 102, 0.42);
+  --oq-theme-image: none;
+  --oq-overlay: rgba(3, 9, 22, 0.64);
+
+  /* Motion: one vocabulary for the whole app (mirrored in src/lib/ocean/motion.ts).
+     Ease-out answers the hand; ease-in-out moves things already on screen. */
+  --oq-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --oq-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --oq-ease-drift: cubic-bezier(0.45, 0.05, 0.25, 1);
+  --oq-dur-press: 120ms;
+  --oq-dur-quick: 180ms;
+  --oq-dur-base: 260ms;
+  --oq-dur-calm: 480ms;
+  --oq-dur-scene: 1200ms;
+
+  /* Shape */
+  --radius: 0.875rem;
+}
+
+/*
+ * Semantic tokens (shadcn/ui vocabulary) bound to the live scene palette.
+ * ThemeProvider rewrites the --oq-* variables when the scene changes, so
+ * every bg-primary / text-muted-foreground / border-border follows it.
+ */
+@theme inline {
+  --color-background: var(--oq-page);
+  --color-foreground: var(--oq-text);
+  --color-card: color-mix(in srgb, var(--oq-surface) 78%, transparent);
+  --color-card-foreground: var(--oq-text);
+  --color-popover: var(--oq-surface-strong);
+  --color-popover-foreground: var(--oq-text);
+  --color-primary: var(--oq-accent);
+  --color-primary-foreground: var(--oq-accent-contrast);
+  --color-secondary: var(--oq-surface-strong);
+  --color-secondary-foreground: var(--oq-text);
+  --color-muted: color-mix(in srgb, var(--oq-surface-strong) 70%, transparent);
+  --color-muted-foreground: var(--oq-muted);
+  --color-accent: var(--oq-accent-soft);
+  --color-accent-foreground: var(--oq-text);
+  --color-highlight: var(--oq-accent-strong);
+  --color-destructive: #e8735f;
+  --color-border: var(--oq-border);
+  --color-input: var(--oq-border);
+  --color-ring: var(--oq-accent);
+  --color-sidebar: var(--oq-sidebar);
+
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 3px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 6px);
+
+  --ease-oq-out: var(--oq-ease-out);
+  --ease-oq-in-out: var(--oq-ease-in-out);
+  --ease-oq-drift: var(--oq-ease-drift);
+}
+
+/* Browser surfaces carry the scene too. */
+::selection {
+  background: color-mix(in srgb, var(--oq-accent) 34%, transparent);
+  color: var(--oq-text);
+}
+html[data-oq-theme] :is(input, textarea, [contenteditable="true"]) {
+  caret-color: var(--oq-accent);
+}
+html[data-oq-theme] {
+  scrollbar-color: color-mix(in srgb, var(--oq-muted) 38%, transparent) transparent;
+}
+
+html[data-oq-theme] body {
+  background: var(--oq-page);
+  color: var(--oq-text);
+}
+
+/* The artwork sits behind every admin page, with the scene palette providing
+   the readable veil. Cards intentionally remain calmer than the background. */
+.oq-theme-shell {
+  min-height: 100dvh;
+  background-color: var(--oq-page);
+  background-image: linear-gradient(135deg, var(--oq-overlay), var(--oq-overlay)), var(--oq-theme-image);
+  background-position: center, center;
+  background-size: cover, cover;
+  background-attachment: fixed, fixed;
+  color: var(--oq-text);
+  transition: background-color 360ms ease, color 240ms ease;
+}
+
+.oq-theme-auth {
+  min-height: 100dvh;
+  background-color: var(--oq-page) !important;
+  background-image: linear-gradient(135deg, var(--oq-overlay), var(--oq-overlay)), var(--oq-theme-image);
+  background-position: center, center;
+  background-size: cover, cover;
+  background-attachment: fixed, fixed;
+  color: var(--oq-text);
+}
+
+.oq-theme-shell,
+.oq-theme-sidebar,
+.oq-theme-header,
+.oq-theme-main {
+  --color-brand-25: color-mix(in srgb, var(--oq-surface) 84%, var(--oq-accent-soft) 16%);
+  --color-brand-50: color-mix(in srgb, var(--oq-surface) 68%, var(--oq-accent-soft) 32%);
+  --color-brand-100: color-mix(in srgb, var(--oq-surface) 48%, var(--oq-accent-soft) 52%);
+  --color-brand-200: color-mix(in srgb, var(--oq-surface) 26%, var(--oq-accent-soft) 74%);
+  --color-brand-300: color-mix(in srgb, var(--oq-accent) 42%, var(--oq-surface) 58%);
+  --color-brand-400: color-mix(in srgb, var(--oq-accent) 68%, var(--oq-surface) 32%);
+  --color-brand-500: var(--oq-accent);
+  --color-brand-600: var(--oq-accent-strong);
+  --color-brand-700: color-mix(in srgb, var(--oq-accent-strong) 82%, var(--oq-text) 18%);
+  --color-brand-800: color-mix(in srgb, var(--oq-accent-strong) 64%, var(--oq-text) 36%);
+  --color-brand-900: var(--oq-text);
+}
+
+.oq-theme-sidebar,
+.oq-theme-header {
+  background-color: color-mix(in srgb, var(--oq-color-sidebar, var(--oq-surface)) 88%, transparent) !important;
+  border-color: var(--oq-border) !important;
+  @apply backdrop-blur-[18px] backdrop-saturate-[1.08];
+  transition: background-color 360ms ease, border-color 240ms ease;
+}
+
+/* The compact rail is deliberately a separate, elevated object rather than a
+   wall of navigation. Its labels float above the app only while they help. */
+.oq-theme-sidebar {
+  box-shadow:
+    0 20px 50px -28px color-mix(in srgb, var(--oq-text) 58%, transparent),
+    0 8px 20px -16px color-mix(in srgb, var(--oq-accent) 32%, transparent);
+}
+
+.oq-theme-sidebar [role="tooltip"] {
+  border-color: var(--oq-border) !important;
+  background-color: color-mix(in srgb, var(--oq-surface) 94%, transparent) !important;
+  color: var(--oq-text) !important;
+  box-shadow: 0 14px 30px -16px color-mix(in srgb, var(--oq-text) 45%, transparent);
+}
+
+.oq-theme-header {
+  top: 0.75rem;
+  width: auto !important;
+  margin: 0 1rem;
+  border: 1px solid var(--oq-border) !important;
+  border-radius: 1.25rem;
+  box-shadow: 0 16px 34px -26px color-mix(in srgb, var(--oq-text) 38%, transparent);
+}
+
+.oq-theme-main {
+  background: transparent;
+  transition: background-color 360ms ease, color 240ms ease;
+}
+
+.oq-theme-content > :not(.oq-focus-experience).bg-white,
+.oq-theme-content > :not(.oq-focus-experience) .bg-white {
+  background-color: color-mix(in srgb, var(--oq-surface) 91%, transparent) !important;
+  @apply backdrop-blur-[12px];
+}
+
+.oq-theme-content > :not(.oq-focus-experience).bg-gray-50,
+.oq-theme-content > :not(.oq-focus-experience) .bg-gray-50,
+.oq-theme-content > :not(.oq-focus-experience).bg-gray-100,
+.oq-theme-content > :not(.oq-focus-experience) .bg-gray-100 {
+  background-color: color-mix(in srgb, var(--oq-surface-strong) 84%, transparent) !important;
+}
+
+.oq-theme-content > :not(.oq-focus-experience) .border-gray-100,
+.oq-theme-content > :not(.oq-focus-experience) .border-gray-200,
+.oq-theme-content > :not(.oq-focus-experience) .border-slate-100,
+.oq-theme-content > :not(.oq-focus-experience) .border-slate-200 {
+  border-color: var(--oq-border) !important;
+}
+
+.oq-theme-shell :focus-visible {
+  outline: 3px solid var(--oq-color-focus-ring, color-mix(in srgb, var(--oq-accent) 28%, transparent));
+  outline-offset: 2px;
+}
+
+/* Some bespoke OceanQuiet screens use slate instead of Tailwind's gray
+   neutrals. Make their typography legible when a selected scene is dark,
+   even when the original component did not carry a `dark:` utility. */
+html[data-oq-theme-mode="dark"] .oq-theme-content > :not(.oq-focus-experience) :is(
+  .text-gray-950,
+  .text-gray-900,
+  .text-gray-800,
+  .text-gray-700,
+  .text-gray-600,
+  .text-slate-950,
+  .text-slate-900,
+  .text-slate-800,
+  .text-slate-700,
+  .text-slate-600
+) {
+  color: var(--oq-text) !important;
+}
+
+html[data-oq-theme-mode="dark"] .oq-theme-content > :not(.oq-focus-experience) :is(
+  .text-gray-500,
+  .text-gray-400,
+  .text-slate-500,
+  .text-slate-400,
+  .text-slate-300
+) {
+  color: var(--oq-muted) !important;
+}
+
+html[data-oq-theme-mode="dark"] .oq-theme-content > :not(.oq-focus-experience) :is(
+  .bg-slate-50,
+  .bg-slate-100,
+  .bg-gray-50,
+  .bg-gray-100
+) {
+  background-color: color-mix(in srgb, var(--oq-surface-strong) 84%, transparent) !important;
+}
+
+html[data-oq-theme-mode="dark"] :is(.oq-theme-sidebar, .oq-theme-header) {
+  color: var(--oq-text) !important;
+}
+
+html[data-oq-theme-mode="dark"] :is(.oq-theme-sidebar, .oq-theme-header) :is(
+  .text-gray-900,
+  .text-gray-800,
+  .text-gray-700,
+  .text-gray-600,
+  .text-gray-500,
+  .text-gray-400
+) {
+  color: var(--oq-text) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oq-theme-shell,
+  .oq-theme-sidebar,
+  .oq-theme-header,
+  .oq-theme-main {
+    transition: none;
+  }
+}
+
+/* A completed task's title is crossed out by a line that draws itself. */
+.oq-strike {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 58%;
+  background-size: 0% 1.5px;
+  transition: background-size var(--oq-dur-calm) var(--oq-ease-out), color var(--oq-dur-base) var(--oq-ease-out);
+}
+.oq-strike.oq-strike-on {
+  background-size: 100% 1.5px;
+}
+/* The drag ghost is a snapshot of a card: keep it fully opaque and resting. */
+.oq-drag-ghost > * {
+  opacity: 1 !important;
+  transform: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .oq-strike { transition: none; }
+}
+
+/* An open slot breathes softly while it waits for the card. */
+.oq-drop-slot {
+  background: radial-gradient(120% 140% at 50% 120%, color-mix(in srgb, var(--oq-accent) 16%, transparent), transparent 70%);
+  animation: oq-slot-breathe 1.8s var(--oq-ease-drift) infinite alternate;
+}
+@keyframes oq-slot-breathe {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oq-drop-slot { animation: none; }
+}
+
+/* Glass for the Focus scene: always dark enough for white text, tinted by
+   the scene's own colour so each place keeps its mood. */
+.oq-glass-dark {
+  background-color: color-mix(in srgb, var(--oq-accent-soft) 22%, rgba(6, 10, 20, 0.46));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 18px 50px -24px rgba(0, 0, 0, 0.7);
+  @apply backdrop-blur-[22px] backdrop-saturate-125;
+}
+
+/* The single surface of the app screens (see components/ocean/Panel.tsx). */
+.oq-panel {
+  background-color: color-mix(in srgb, var(--oq-surface) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--oq-border) 80%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--oq-text) 6%, transparent), 0 24px 60px -36px rgba(0, 0, 0, 0.55);
+  @apply backdrop-blur-[24px] backdrop-saturate-125;
 }

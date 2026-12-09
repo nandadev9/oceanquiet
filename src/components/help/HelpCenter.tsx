@@ -87,11 +87,11 @@ export default function HelpCenter() {
 
         <section id="suporte" className="rounded-3xl border border-gray-200 bg-white p-5 shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03] sm:p-7">
           <div className="flex gap-3.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-300">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-primary/10 dark:text-primary">
               <Mail size={20} aria-hidden="true" />
             </div>
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-600 dark:text-violet-300">{copy.support.eyebrow}</p>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary dark:text-primary">{copy.support.eyebrow}</p>
               <h2 className="mt-1 text-xl font-semibold text-gray-900 dark:text-white">{copy.support.title}</h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500 dark:text-gray-400">{copy.support.description}</p>
             </div>

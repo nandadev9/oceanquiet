@@ -13,31 +13,28 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { isExpanded, isHovered, isMobileOpen } = useSidebar();
+  const { isMobileOpen } = useSidebar();
   const pathname = usePathname();
   const isFocusExperience = pathname === "/foco";
 
-  // Dynamic class for main content margin based on sidebar state
-  const mainContentMargin = isMobileOpen
-    ? "ml-0"
-    : isExpanded || isHovered
-    ? "lg:ml-[290px]"
-    : "lg:ml-[90px]";
+  // The desktop rail floats over the canvas and never shifts content on hover.
+  const mainContentMargin = isMobileOpen ? "ml-0" : "lg:ml-[104px]";
 
   return (
     <AuthGuard>
-      <div className="min-h-screen xl:flex">
+      <div className="oq-theme-shell min-h-screen xl:flex">
       {/* Sidebar and Backdrop */}
       <AppSidebar />
       <Backdrop />
       {/* Main Content Area */}
       <div
-        className={`flex-1 transition-all  duration-300 ease-in-out ${mainContentMargin}`}
+        className={`oq-theme-main min-w-0 flex-1 transition-all duration-300 ease-in-out ${mainContentMargin}`}
       >
         {/* Header */}
         <AppHeader />
-        {/* The focus route deliberately uses the whole available canvas for ambient scenes. */}
-        <div className={isFocusExperience ? "max-w-none" : "p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6"}>
+        {/* The focus route deliberately uses the whole available canvas for ambient scenes.
+            Other screens line up with the floating header's edges (1rem). */}
+        <div className={`oq-theme-content ${isFocusExperience ? "max-w-none" : "px-4 pb-10 pt-5 md:pt-6"}`}>
           {children}
         </div>
       </div>

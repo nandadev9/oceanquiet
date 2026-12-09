@@ -60,17 +60,7 @@ export const HELP_CONTENT: Record<Locale, HelpCopy> = {
         {
           question: "Onde ficam meus dados nesta versão?",
           answer:
-            "Nesta versão de protótipo, contas, tarefas, páginas do diário, preferências e foto de perfil ficam no armazenamento local do navegador deste dispositivo. Eles não são enviados a um banco de dados do OceanQuiet ainda.",
-        },
-        {
-          question: "Como a localização é usada no clima?",
-          answer:
-            "A localização só é solicitada pelo navegador para mostrar o clima e o nome aproximado do local. Se você negar a permissão, o restante do OceanQuiet continua funcionando. A consulta de clima usa serviços externos indicados na política.",
-        },
-        {
-          question: "O check-in é uma avaliação clínica?",
-          answer:
-            "Não. As perguntas organizam sinais que você escolhe registrar para apoiar autorreflexão e padrões pessoais. Elas não dão diagnóstico, não substituem cuidado profissional e não são uma ferramenta de emergência.",
+            "Nesta versão de protótipo, contas, tarefas, preferências e foto de perfil ficam no armazenamento local do navegador deste dispositivo. Eles não são enviados a um banco de dados do OceanQuiet ainda.",
         },
         {
           question: "Como removo informações do protótipo?",
@@ -102,8 +92,8 @@ export const HELP_CONTENT: Record<Locale, HelpCopy> = {
         {
           title: "2. Dados que podem existir no dispositivo",
           paragraphs: [
-            "O app pode manter localmente nome, e-mail e sessão de demonstração; tarefas, eventos, categorias, páginas do diário, respostas de check-in, tempo de foco, idioma, tema e foto de perfil escolhida pela pessoa usuária.",
-            "A foto é convertida e recortada no próprio navegador antes de ser guardada localmente. O conteúdo do diário e as respostas de check-in merecem atenção especial por poderem revelar aspectos íntimos de bem-estar.",
+            "O app pode manter localmente nome, e-mail e sessão de demonstração; tarefas, eventos, categorias, tempo de foco, idioma, tema e foto de perfil escolhida pela pessoa usuária.",
+            "A foto é convertida e recortada no próprio navegador antes de ser guardada localmente.",
           ],
         },
         {
@@ -114,10 +104,9 @@ export const HELP_CONTENT: Record<Locale, HelpCopy> = {
           ],
         },
         {
-          title: "4. Localização e serviços de clima",
+          title: "4. Localização",
           paragraphs: [
-            "Quando você autoriza a localização no navegador, latitude e longitude são usadas para consultar previsão no Open-Meteo e obter um nome aproximado do local por geocodificação reversa no BigDataCloud. A permissão pode ser revogada nas configurações do navegador a qualquer momento.",
-            "Não use a localização como dado necessário para registrar diário, tarefas, foco ou check-in. Se a permissão não for concedida, o card de clima apenas não será preenchido automaticamente.",
+            "O OceanQuiet não pede nem usa a sua localização.",
           ],
         },
         {
@@ -147,7 +136,7 @@ export const HELP_CONTENT: Record<Locale, HelpCopy> = {
       name: "Seu nome",
       email: "Seu e-mail",
       category: "Assunto",
-      categoryOptions: ["Escolha uma categoria", "Conta e perfil", "Rotina, tarefas ou foco", "Diário e check-in", "Privacidade", "Outro"],
+      categoryOptions: ["Escolha uma categoria", "Conta e perfil", "Rotina, tarefas ou foco", "Privacidade", "Outro"],
       subject: "Resumo do que aconteceu",
       message: "Conte um pouco mais",
       submit: "Preparar mensagem",
@@ -168,17 +157,7 @@ export const HELP_CONTENT: Record<Locale, HelpCopy> = {
         {
           question: "Where does my data live in this version?",
           answer:
-            "In this prototype, accounts, tasks, journal pages, preferences and the profile photo are stored in this browser on this device. They are not sent to an OceanQuiet database yet.",
-        },
-        {
-          question: "How is my location used for weather?",
-          answer:
-            "The browser asks for location only to show weather and an approximate place name. If you decline it, the rest of OceanQuiet still works. The weather lookup uses the external services listed in the policy.",
-        },
-        {
-          question: "Is the check-in a clinical assessment?",
-          answer:
-            "No. Its questions organise signs you choose to record to support self-reflection and personal patterns. They do not diagnose, replace professional care or serve as an emergency tool.",
+            "In this prototype, accounts, tasks, preferences and the profile photo are stored in this browser on this device. They are not sent to an OceanQuiet database yet.",
         },
         {
           question: "How can I remove prototype information?",
@@ -201,9 +180,9 @@ export const HELP_CONTENT: Record<Locale, HelpCopy> = {
       readFullPolicy: "Read the full policy",
       sections: [
         { title: "1. Scope of this policy", paragraphs: ["This policy describes data handling in the current OceanQuiet prototype. It is written to be clear, specific and easy to update before public release or activation of any remote database.", "OceanQuiet is a personal space for organisation, focus and voluntary wellbeing notes. It does not provide medical, psychological or emergency care."] },
-        { title: "2. Data that may exist on the device", paragraphs: ["The app may keep a name, email and demo session locally; tasks, events, categories, journal pages, check-in answers, focus time, language, theme and the selected profile photo.", "The photo is converted and cropped in the browser before local storage. Journal content and check-in responses deserve special attention because they can reveal intimate wellbeing information."] },
+        { title: "2. Data that may exist on the device", paragraphs: ["The app may keep a name, email and demo session locally; tasks, events, categories, focus time, language, theme and the selected profile photo.", "The photo is converted and cropped in the browser before local storage."] },
         { title: "3. Storage and sharing at the current stage", paragraphs: ["In the current prototype, the information above is kept in browser local storage. OceanQuiet does not yet use Supabase, operate its own cloud database or provide cross-device sync.", "Clearing site data, changing browser or changing device can therefore remove or separate these records. OceanQuiet cannot recover this content at this stage."] },
-        { title: "4. Location and weather services", paragraphs: ["When you allow browser location, latitude and longitude are used to request weather from Open-Meteo and an approximate place name through BigDataCloud reverse geocoding. You can revoke permission in browser settings at any time.", "Location is not required to use the journal, tasks, focus or check-in. If permission is not granted, only the weather card will not fill automatically."] },
+        { title: "4. Location", paragraphs: ["OceanQuiet does not ask for or use your location."] },
         { title: "5. Your controls and rights", paragraphs: ["Brazil's LGPD provides, among other rights, confirmation of processing, access, correction, anonymisation, blocking, deletion, portability and information about sharing, where applicable. In this local phase, the main controls are editing or deleting content in the app and clearing site data in the browser.", "Before a cloud launch, OceanQuiet will publish a privacy contact, response timeframes and verifiable procedures for exercising rights."] },
         { title: "6. Changes and contact", paragraphs: ["This is a working policy for the prototype. It will be reviewed before remote collection, Supabase integration, payments or public availability. This page will show the date and a summary of each change.", "The Help Center support form is still a preparation interface and does not transmit messages. A support and privacy channel will be configured before launch."] },
       ],
@@ -218,7 +197,7 @@ export const HELP_CONTENT: Record<Locale, HelpCopy> = {
       name: "Your name",
       email: "Your email",
       category: "Topic",
-      categoryOptions: ["Choose a category", "Account and profile", "Routine, tasks or focus", "Journal and check-in", "Privacy", "Other"],
+      categoryOptions: ["Choose a category", "Account and profile", "Routine, tasks or focus", "Privacy", "Other"],
       subject: "A quick summary",
       message: "Tell us a little more",
       submit: "Prepare message",
@@ -236,9 +215,7 @@ export const HELP_CONTENT: Record<Locale, HelpCopy> = {
       title: "Lo esencial, sin complicaciones",
       description: "Si algo aún no está claro, el formulario de soporte de abajo deja el camino preparado.",
       items: [
-        { question: "¿Dónde quedan mis datos en esta versión?", answer: "En este prototipo, cuentas, tareas, páginas del diario, preferencias y la foto de perfil se guardan en este navegador y dispositivo. Todavía no se envían a una base de datos de OceanQuiet." },
-        { question: "¿Cómo se usa mi ubicación para el clima?", answer: "El navegador solicita la ubicación solo para mostrar el clima y un nombre aproximado del lugar. Si la rechazas, el resto de OceanQuiet sigue funcionando. La consulta usa los servicios externos indicados en la política." },
-        { question: "¿El check-in es una evaluación clínica?", answer: "No. Sus preguntas organizan señales que eliges registrar para apoyar la autorreflexión y los patrones personales. No diagnostican, no sustituyen atención profesional ni son una herramienta de emergencia." },
+        { question: "¿Dónde quedan mis datos en esta versión?", answer: "En este prototipo, cuentas, tareas, preferencias y la foto de perfil se guardan en este navegador y dispositivo. Todavía no se envían a una base de datos de OceanQuiet." },
         { question: "¿Cómo elimino información del prototipo?", answer: "Puedes eliminar elementos desde la papelera de la app y, si quieres borrar todos los registros locales, limpiar los datos del sitio en la configuración del navegador. Una cuenta en la nube tendrá controles propios de exportación y eliminación." },
         { question: "¿Qué cambiará cuando exista backend?", answer: "Antes de activar Supabase y la sincronización, la política se actualizará con responsables, retención, bases legales, subprocesadores, contacto de privacidad y los controles aplicables de exportación y eliminación." },
       ],
@@ -251,9 +228,9 @@ export const HELP_CONTENT: Record<Locale, HelpCopy> = {
       readFullPolicy: "Leer la política completa",
       sections: [
         { title: "1. Alcance de esta política", paragraphs: ["Esta política describe el tratamiento de datos en el prototipo actual de OceanQuiet. Está escrita para ser clara, específica y actualizable antes del lanzamiento público o de activar una base de datos remota.", "OceanQuiet es un espacio personal para organización, enfoque y registros voluntarios de bienestar. No presta atención médica, psicológica ni de emergencia."] },
-        { title: "2. Datos que pueden existir en el dispositivo", paragraphs: ["La app puede guardar localmente nombre, correo y sesión de demostración; tareas, eventos, categorías, páginas del diario, respuestas de check-in, tiempo de enfoque, idioma, tema y foto de perfil elegida.", "La foto se convierte y recorta en el navegador antes de guardarse localmente. El contenido del diario y las respuestas de check-in merecen especial atención porque pueden revelar información íntima de bienestar."] },
+        { title: "2. Datos que pueden existir en el dispositivo", paragraphs: ["La app puede guardar localmente nombre, correo y sesión de demostración; tareas, eventos, categorías, tiempo de enfoque, idioma, tema y foto de perfil elegida.", "La foto se convierte y recorta en el navegador antes de guardarse localmente."] },
         { title: "3. Almacenamiento y compartición en la fase actual", paragraphs: ["En el prototipo actual, la información anterior se mantiene en el almacenamiento local del navegador. OceanQuiet todavía no usa Supabase, no opera una base de datos propia en la nube ni ofrece sincronización entre dispositivos.", "Por eso, limpiar los datos del sitio, usar otro navegador o cambiar de dispositivo puede eliminar o separar estos registros. OceanQuiet no puede recuperar este contenido en esta fase."] },
-        { title: "4. Ubicación y servicios meteorológicos", paragraphs: ["Cuando autorizas la ubicación en el navegador, latitud y longitud se usan para consultar el clima en Open-Meteo y obtener un nombre aproximado del lugar mediante geocodificación inversa en BigDataCloud. Puedes revocar el permiso en cualquier momento.", "La ubicación no es necesaria para usar el diario, las tareas, el enfoque o el check-in. Si no se concede el permiso, solo la tarjeta del clima no se completará automáticamente."] },
+        { title: "4. Ubicación", paragraphs: ["OceanQuiet no solicita ni usa tu ubicación."] },
         { title: "5. Tus controles y derechos", paragraphs: ["La LGPD brasileña prevé, entre otros, confirmación del tratamiento, acceso, corrección, anonimización, bloqueo, eliminación, portabilidad e información sobre compartición, cuando corresponda. En esta fase local, los controles principales son editar o eliminar contenido y limpiar los datos del sitio en el navegador.", "Antes de un lanzamiento en la nube, OceanQuiet publicará un contacto de privacidad, plazos de respuesta y procedimientos verificables para ejercer derechos."] },
         { title: "6. Cambios y contacto", paragraphs: ["Esta es una política de trabajo para el prototipo. Se revisará antes de cualquier recopilación remota, integración con Supabase, pagos o disponibilidad pública. Esta página mostrará la fecha y el resumen de cada cambio.", "El formulario de soporte del Centro de ayuda sigue siendo una interfaz de preparación y no transmite mensajes. Se configurará un canal de soporte y privacidad antes del lanzamiento."] },
       ],
@@ -268,7 +245,7 @@ export const HELP_CONTENT: Record<Locale, HelpCopy> = {
       name: "Tu nombre",
       email: "Tu correo electrónico",
       category: "Tema",
-      categoryOptions: ["Elige una categoría", "Cuenta y perfil", "Rutina, tareas o enfoque", "Diario y check-in", "Privacidad", "Otro"],
+      categoryOptions: ["Elige una categoría", "Cuenta y perfil", "Rutina, tareas o enfoque", "Privacidad", "Otro"],
       subject: "Resumen de lo ocurrido",
       message: "Cuéntanos un poco más",
       submit: "Preparar mensaje",

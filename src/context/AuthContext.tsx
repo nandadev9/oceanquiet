@@ -108,6 +108,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
+    // Desenvolvimento local: com NEXT_PUBLIC_DEV_SKIP_AUTH=1 no .env.local,
+    // entra direto com uma sessão de teste. Nunca ativa em produção.
+    if (
+      process.env.NODE_ENV === "development" &&
+      process.env.NEXT_PUBLIC_DEV_SKIP_AUTH === "1" &&
+      !getSession()
+    ) {
+      setSession({
+        id: "dev-user",
+        name: "Dev",
+        email: "dev@oceanquiet.test",
+        createdAt: new Date().toISOString(),
+      });
+    }
     const frame = window.requestAnimationFrame(() => setIsReady(true));
     return () => window.cancelAnimationFrame(frame);
   }, []);

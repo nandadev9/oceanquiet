@@ -14,6 +14,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { AnimatePresence } from "motion/react";
+import DropSlot from "@/components/ocean/DropSlot";
 import OceanAssistant from "@/components/ocean/OceanAssistant";
 import { OceanPage } from "@/components/ocean/OceanStyles";
 import TaskCard from "@/components/ocean/TaskCard";
@@ -158,9 +160,12 @@ export default function TarefasPage() {
         key={cat.id}
         onDragOver={(e) => handleDragOver(e, cat.id)}
         onDrop={() => handleDrop(cat.id)}
-        onDragLeave={() => setDragOverCol((c) => (c === cat.id ? null : c))}
-        className={`rounded-2xl border bg-white transition-colors flex flex-col dark:bg-white/[0.03] ${
-          isOver ? "border-indigo-400 bg-indigo-50/40" : "border-gray-200 dark:border-gray-800"
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOverCol((c) => (c === cat.id ? null : c));
+        }}
+        data-drop-zone={`category-${cat.id}`}
+        className={`rounded-2xl border bg-white transition-colors duration-[var(--oq-dur-base)] ease-[var(--oq-ease-out)] flex flex-col dark:bg-white/[0.03] ${
+          isOver ? "border-primary/60 bg-primary/[0.05]" : "border-gray-200 dark:border-gray-800"
         }`}
       >
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-gray-100 dark:border-gray-800">
@@ -185,19 +190,24 @@ export default function TarefasPage() {
         </div>
 
         <div className="oq-scroll p-3 space-y-2.5 min-h-[80px] max-h-[420px] overflow-y-auto">
-          {catTasks.map((task) => (
-            <TaskCard
-              key={task.id}
-              task={task}
-              showPrioritize
-              onOpen={openTask}
-              onDragStart={(id) => setDraggedTaskId(id)}
-              onDragEnd={() => {
-                setDraggedTaskId(null);
-                setDragOverCol(null);
-              }}
-            />
-          ))}
+          <AnimatePresence initial={false}>
+            {catTasks.map((task) => (
+              <TaskCard
+                key={task.id}
+                task={task}
+                showPrioritize
+                onOpen={openTask}
+                onDragStart={(id) => setDraggedTaskId(id)}
+                onDragEnd={() => {
+                  setDraggedTaskId(null);
+                  setDragOverCol(null);
+                }}
+              />
+            ))}
+            {isOver && draggedTaskId && !catTasks.some((t) => t.id === draggedTaskId) && (
+              <DropSlot key="drop-slot" height={76} />
+            )}
+          </AnimatePresence>
 
           {addingTaskFor === cat.id ? (
             <QuickAdd
@@ -210,7 +220,7 @@ export default function TarefasPage() {
           ) : (
             <button
               onClick={() => startAddTask(cat.id)}
-              className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-gray-300 py-2.5 text-xs font-medium text-gray-400 hover:text-indigo-600 hover:border-indigo-300 transition-colors dark:border-gray-700"
+              className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-gray-300 py-2.5 text-xs font-medium text-gray-400 hover:text-primary hover:border-primary/40 transition-colors dark:border-gray-700"
             >
               <Plus size={13} /> {copy.newTask}
             </button>
@@ -234,12 +244,12 @@ export default function TarefasPage() {
               if (e.key === "Escape") setAddingCategory(false);
             }}
             placeholder={copy.newCategory}
-            className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-indigo-400 mb-2 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+            className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-primary mb-2 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
           />
           <div className="flex items-center gap-2">
             <button
               onClick={commitAddCategory}
-              className="inline-flex items-center gap-1 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-md px-2.5 py-1.5"
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary-foreground bg-primary hover:bg-primary/85 rounded-md px-2.5 py-1.5"
             >
               <Check size={12} /> {copy.create}
             </button>
@@ -251,7 +261,7 @@ export default function TarefasPage() {
       ) : (
         <button
           onClick={() => setAddingCategory(true)}
-          className="flex items-center gap-1.5 text-sm font-semibold text-gray-400 hover:text-indigo-600 transition-colors"
+          className="flex items-center gap-1.5 text-sm font-semibold text-gray-400 hover:text-primary transition-colors"
         >
           <Plus size={16} /> {copy.category}
         </button>
@@ -274,7 +284,7 @@ export default function TarefasPage() {
                 onChange={(e) => setEditingCatName(e.target.value)}
                 onBlur={() => commitEditCategory(cat.id)}
                 onKeyDown={(e) => e.key === "Enter" && commitEditCategory(cat.id)}
-                className="text-base font-bold text-gray-800 bg-transparent border-b border-indigo-400 outline-none dark:text-white/90"
+                className="text-base font-bold text-gray-800 bg-transparent border-b border-primary outline-none dark:text-white/90"
               />
             ) : (
               <h2 className="text-base font-bold text-gray-800 truncate dark:text-white/90">{cat.name}</h2>
@@ -304,9 +314,11 @@ export default function TarefasPage() {
 
         <div className="oq-scroll divide-y divide-gray-100 dark:divide-gray-800 max-h-[560px] overflow-y-auto">
           {catTasks.length === 0 && <p className="px-5 py-8 text-sm text-gray-400 text-center">{copy.emptyCategory}</p>}
-          {catTasks.map((task) => (
-            <TaskCard key={task.id} task={task} variant="list" showPrioritize onOpen={openTask} />
-          ))}
+          <AnimatePresence initial={false}>
+            {catTasks.map((task) => (
+              <TaskCard key={task.id} task={task} variant="list" showPrioritize onOpen={openTask} />
+            ))}
+          </AnimatePresence>
           {addingTaskFor === cat.id && (
             <div className="flex items-center gap-3 px-5 py-3.5">
               <input
@@ -320,7 +332,7 @@ export default function TarefasPage() {
                 placeholder={copy.taskTitle}
                 className="flex-1 text-sm bg-transparent outline-none text-gray-700 placeholder:text-gray-400 dark:text-white/90"
               />
-              <button onClick={() => commitAddTask(cat.id)} className="text-indigo-600 hover:text-indigo-700 flex-shrink-0" aria-label={copy.save}>
+              <button onClick={() => commitAddTask(cat.id)} className="text-primary hover:text-primary flex-shrink-0" aria-label={copy.save}>
                 <Check size={16} />
               </button>
               <button onClick={() => setAddingTaskFor(null)} className="text-gray-300 hover:text-gray-500 flex-shrink-0" aria-label={copy.cancel}>
@@ -367,7 +379,7 @@ export default function TarefasPage() {
             }`}
           >
             {copy.all}
-            <span className="text-xs rounded-full px-1.5 py-0.5 bg-indigo-50 text-indigo-600 font-bold dark:bg-indigo-500/15 dark:text-indigo-300">
+            <span className="text-xs rounded-full px-1.5 py-0.5 bg-primary/10 text-primary font-bold dark:bg-primary/15 dark:text-primary">
               {filteredTasks.length}
             </span>
           </button>
@@ -409,7 +421,7 @@ export default function TarefasPage() {
               }}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2.5 text-sm font-semibold transition-colors ${
                 filtersActive
-                  ? "border-indigo-300 text-indigo-600 bg-indigo-50 dark:border-indigo-500/40 dark:bg-indigo-500/10"
+                  ? "border-primary/40 text-primary bg-primary/10 dark:border-primary/40 dark:bg-primary/10"
                   : "border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
               }`}
             >
@@ -439,7 +451,7 @@ export default function TarefasPage() {
                         name="dueFilter"
                         checked={dueFilter === val}
                         onChange={() => setDueFilter(val)}
-                        className="text-indigo-600 focus:ring-indigo-400"
+                        className="text-primary focus:ring-ring"
                       />
                       {label}
                     </label>
@@ -453,7 +465,7 @@ export default function TarefasPage() {
                       name="statusFilter"
                       checked={statusFilter === "all"}
                       onChange={() => setStatusFilter("all")}
-                      className="text-indigo-600 focus:ring-indigo-400"
+                      className="text-primary focus:ring-ring"
                     />
                     {copy.all}
                   </label>
@@ -464,7 +476,7 @@ export default function TarefasPage() {
                         name="statusFilter"
                         checked={statusFilter === key}
                         onChange={() => setStatusFilter(key)}
-                        className="text-indigo-600 focus:ring-indigo-400"
+                        className="text-primary focus:ring-ring"
                       />
                       {copy[key]}
                     </label>
@@ -475,7 +487,7 @@ export default function TarefasPage() {
           </div>
           <button
             onClick={openCreate}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/85 transition-colors"
           >
             <Plus size={16} />
             {copy.newTask}
@@ -564,7 +576,7 @@ function QuickAdd({
   const { locale } = useI18n();
   const copy = TASK_PAGE_COPY[locale];
   return (
-    <div className="rounded-xl border border-indigo-300 bg-white p-2.5 dark:bg-gray-900">
+    <div className="rounded-xl border border-primary/40 bg-white p-2.5 dark:bg-gray-900">
       <input
         ref={inputRef}
         value={value}
@@ -579,7 +591,7 @@ function QuickAdd({
       <div className="flex items-center gap-2 mt-2">
         <button
           onClick={onCommit}
-          className="inline-flex items-center gap-1 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-md px-2.5 py-1.5"
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary-foreground bg-primary hover:bg-primary/85 rounded-md px-2.5 py-1.5"
         >
           <Check size={12} /> {copy.save}
         </button>

@@ -1,4 +1,5 @@
 import { themeAssetPaths, type FocusTheme, type ProceduralSound } from "./focus";
+import { getSoundSettings } from "./ui-sound";
 
 function noiseBuffer(ctx: AudioContext, type: "white" | "brown"): AudioBuffer {
   const length = ctx.sampleRate * 2;
@@ -235,6 +236,8 @@ export class AmbientEngine {
 }
 
 export function playChime() {
+  // The end-of-session chime follows only the general sound switch.
+  if (!getSoundSettings().master) return;
   const ctx = new AudioContext();
   const now = ctx.currentTime;
   [523.25, 659.25].forEach((freq, i) => {

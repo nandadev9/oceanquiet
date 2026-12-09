@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { motion, useMotionValue, useSpring } from "motion/react";
 import {
   ArrowRight,
   ChevronLeft,
@@ -13,9 +15,11 @@ import {
   Sun,
   Sunrise,
   Sunset,
-  X,
 } from "lucide-react";
 import { useTasks } from "@/context/TasksContext";
+import { playUiSound } from "@/lib/ocean/ui-sound";
+import CompleteCheck from "./CompleteCheck";
+import TrashAction from "./TrashAction";
 import {
   DAY_PERIODS,
   DEFAULT_DURATION_MINUTES,
@@ -44,7 +48,7 @@ import {
 import { useLanguage } from "@/context/LanguageContext";
 import type { TranslationKey } from "@/i18n/translations";
 import { TASK_DRAG_MIME } from "@/lib/ocean/types";
-import type { EventColor, ScheduleBlock } from "@/lib/ocean/types";
+import type { EventColor, ScheduleBlock, TaskBoard } from "@/lib/ocean/types";
 import SlotModal from "./SlotModal";
 
 interface DayTimelineProps {
@@ -57,6 +61,30 @@ type LiveDrag =
   | { mode: "move"; id: string; start: number; duration: number }
   | { mode: "resize"; id: string; start: number; duration: number }
   | { mode: "ghost"; title: string; start: number; duration: number };
+
+/** A task block carried out of the timeline, toward a priority column. */
+type Carry = {
+  blockId: string;
+  title: string;
+  accent: string;
+  width: number;
+  zone: TaskBoard | null;
+};
+
+const CARRY_BOARDS: TaskBoard[] = ["inbox", "daily", "weekly"];
+
+/** The priority column under the pointer, if any. */
+function boardUnder(x: number, y: number): TaskBoard | null {
+  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop-zone]");
+  const zone = el?.dataset.dropZone as TaskBoard | undefined;
+  return zone && CARRY_BOARDS.includes(zone) ? zone : null;
+}
+
+/** Tells the priority columns which one a carried timeline block is over. */
+export const CARRY_EVENT = "oq:timeline-carry";
+function announceCarry(zone: TaskBoard | null, taskId: string | null) {
+  window.dispatchEvent(new CustomEvent(CARRY_EVENT, { detail: { zone, taskId } }));
+}
 
 type SlotDraft = {
   id?: string;
@@ -71,6 +99,9 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
   const {
     getTask,
     getCategory,
+    toggleDone,
+    archiveTask,
+    setBoard,
     scheduleForDate,
     upsertSchedule,
     updateSchedule,
@@ -80,12 +111,28 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
     findPreviousBusyDate,
   } = useTasks();
   const gridRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   const pointerRef = useRef<{
     mode: "move" | "resize";
     id: string;
     origStart: number;
     origDuration: number;
+    taskId?: string;
+    title?: string;
+    accent?: string;
+    width?: number;
   } | null>(null);
+  const [carry, setCarryState] = useState<Carry | null>(null);
+  const carryRef = useRef<Carry | null>(null);
+  const setCarry = (value: Carry | null) => {
+    carryRef.current = value;
+    setCarryState(value);
+  };
+  // The carried copy trails the pointer through a soft spring.
+  const carryTx = useMotionValue(0);
+  const carryTy = useMotionValue(0);
+  const carryX = useSpring(carryTx, { stiffness: 900, damping: 60, mass: 0.6 });
+  const carryY = useSpring(carryTy, { stiffness: 900, damping: 60, mass: 0.6 });
   const liveRef = useRef<LiveDrag | null>(null);
   const didDrag = useRef(false);
   const skipClick = useRef(false);
@@ -113,6 +160,44 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
       const grid = gridRef.current;
       if (!ptr || !grid) return;
       didDrag.current = true;
+
+      // A task block dragged past the timeline's edge is carried toward a column.
+      const section = sectionRef.current?.getBoundingClientRect();
+      const outside =
+        !!section &&
+        (e.clientX < section.left || e.clientX > section.right || e.clientY < section.top || e.clientY > section.bottom);
+      if (ptr.mode === "move" && ptr.taskId && (outside || carryRef.current)) {
+        const zone = boardUnder(e.clientX, e.clientY);
+        if (!carryRef.current) {
+          carryTx.jump(e.clientX - 24);
+          carryTy.jump(e.clientY - 16);
+          carryX.jump(e.clientX - 24);
+          carryY.jump(e.clientY - 16);
+          playUiSound("pickup");
+          // The faded original waits at its own time while it is carried.
+          setLive({ mode: "move", id: ptr.id, start: ptr.origStart, duration: ptr.origDuration });
+        }
+        carryTx.set(e.clientX - 24);
+        carryTy.set(e.clientY - 16);
+        if (!carryRef.current || carryRef.current.zone !== zone) {
+          setCarry({
+            blockId: ptr.id,
+            title: ptr.title || "",
+            accent: ptr.accent || "bg-primary",
+            width: ptr.width || 220,
+            zone,
+          });
+          announceCarry(zone, ptr.taskId);
+        }
+        // Back over the timeline: put it down there again.
+        if (!outside) {
+          setCarry(null);
+          announceCarry(null, null);
+        } else {
+          return;
+        }
+      }
+
       const minutes = clientYToMinutes(e.clientY, grid);
       if (ptr.mode === "move") {
         const { start, duration } = snapRange(minutes, ptr.origDuration);
@@ -125,6 +210,20 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
     const onUp = () => {
       const ptr = pointerRef.current;
       const current = liveRef.current;
+      const carried = carryRef.current;
+      if (ptr && carried) {
+        // Dropped on a column: the task goes there and leaves the day.
+        if (carried.zone && ptr.taskId) {
+          setBoard(ptr.taskId, carried.zone);
+          removeSchedule(ptr.id);
+          playUiSound("drop");
+        }
+        setCarry(null);
+        announceCarry(null, null);
+        pointerRef.current = null;
+        setLive(null);
+        return;
+      }
       if (ptr && current && (current.mode === "move" || current.mode === "resize") && current.id === ptr.id) {
         updateSchedule(ptr.id, { startMinutes: current.start, durationMinutes: current.duration });
       }
@@ -137,7 +236,8 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
     };
-  }, [updateSchedule]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [updateSchedule, setBoard, removeSchedule]);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -169,7 +269,12 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
     skipClick.current = true;
   };
 
-  const beginPointer = (e: React.PointerEvent, block: ScheduleBlock, mode: "move" | "resize") => {
+  const beginPointer = (
+    e: React.PointerEvent,
+    block: ScheduleBlock,
+    mode: "move" | "resize",
+    carryInfo?: { title: string; accent: string },
+  ) => {
     e.preventDefault();
     e.stopPropagation();
     didDrag.current = false;
@@ -178,6 +283,10 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
       id: block.id,
       origStart: block.startMinutes,
       origDuration: block.durationMinutes,
+      taskId: block.taskId ?? undefined,
+      title: carryInfo?.title,
+      accent: carryInfo?.accent,
+      width: Math.min((e.currentTarget as HTMLElement).getBoundingClientRect().width, 260),
     };
     setLive({ mode, id: block.id, start: block.startMinutes, duration: block.durationMinutes });
   };
@@ -195,7 +304,7 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
   };
 
   return (
-    <section className="flex flex-col min-h-0 min-w-0 h-[560px] xl:h-full">
+    <section ref={sectionRef} className="flex flex-col min-h-0 min-w-0 h-[560px] xl:h-full">
       <header className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-gray-100 dark:border-gray-800">
         <div className="min-w-0">
           <h2 className={`text-sm font-bold ${isPast ? "text-gray-400 dark:text-gray-500" : "text-gray-800 dark:text-white/90"}`}>
@@ -235,7 +344,7 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
           {!isToday && (
             <button
               onClick={() => onDateChange(todayISO())}
-              className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-700 px-2 whitespace-nowrap"
+              className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-primary px-2 whitespace-nowrap"
             >
               {t("routine.goToToday")}
               <ArrowRight size={12} />
@@ -255,7 +364,7 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
           </p>
           <button
             onClick={() => copyScheduleToDate(previousBusy, date)}
-            className="inline-flex items-center gap-1.5 flex-shrink-0 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-bold text-indigo-600 hover:bg-indigo-50 dark:border-indigo-500/30 dark:bg-transparent dark:hover:bg-indigo-500/10"
+            className="inline-flex items-center gap-1.5 flex-shrink-0 rounded-lg border border-primary/40 bg-white px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary/10 dark:border-primary/30 dark:bg-transparent dark:hover:bg-primary/10"
           >
             <Copy size={12} />
             {t("routine.copy")}
@@ -355,14 +464,14 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
 
           {live?.mode === "ghost" && (
             <div
-              className="absolute left-[60px] right-4 z-10 rounded-lg border-2 border-dashed border-indigo-400 bg-indigo-50/80 px-2.5 py-1 pointer-events-none dark:bg-indigo-500/10"
+              className="absolute left-[60px] right-4 z-10 rounded-lg border-2 border-dashed border-primary bg-primary/10 px-2.5 py-1 pointer-events-none"
               style={{
                 top: minutesToPx(live.start),
                 height: blockHeightPx(live.start, live.duration),
               }}
             >
-              <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 truncate">{live.title}</p>
-              <p className="text-[10px] text-indigo-500">
+              <p className="text-xs font-semibold text-primary dark:text-primary truncate">{live.title}</p>
+              <p className="text-[10px] text-primary">
                 {minutesToTimeLabel(live.start)} – {minutesToTimeLabel(live.start + live.duration)}
               </p>
             </div>
@@ -379,8 +488,13 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
                   block={view}
                   title={task.title}
                   subtitle={getCategory(task.categoryId)?.name}
-                  accent={getCategory(task.categoryId)?.color.dot || "bg-indigo-500"}
+                  accent={getCategory(task.categoryId)?.color.dot || "bg-primary"}
                   kind="task"
+                  done={task.status === "done"}
+                  onToggleDone={() => {
+                    playUiSound(task.status === "done" ? "uncomplete" : "complete");
+                    toggleDone(task.id);
+                  }}
                   onOpen={() => {
                     if (didDrag.current) {
                       didDrag.current = false;
@@ -388,9 +502,15 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
                     }
                     onOpenTask(task.id);
                   }}
-                  onMovePointer={(e) => beginPointer(e, block, "move")}
+                  carried={carry?.blockId === block.id}
+                  onTrash={() => archiveTask(task.id)}
+                  onMovePointer={(e) =>
+                    beginPointer(e, block, "move", {
+                      title: task.title,
+                      accent: getCategory(task.categoryId)?.color.dot || "bg-primary",
+                    })
+                  }
                   onResizePointer={(e) => beginPointer(e, block, "resize")}
-                  onRemove={() => removeSchedule(block.id)}
                 />
               );
             }
@@ -417,12 +537,28 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
                 }}
                 onMovePointer={(e) => beginPointer(e, block, "move")}
                 onResizePointer={(e) => beginPointer(e, block, "resize")}
-                onRemove={() => removeSchedule(block.id)}
               />
             );
           })}
         </div>
       </div>
+
+      {carry &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <motion.div
+            aria-hidden
+            className="pointer-events-none fixed left-0 top-0 z-[100000] overflow-hidden rounded-lg border border-primary/40 bg-white shadow-[0_2px_6px_rgba(0,0,0,0.25),0_26px_48px_-18px_rgba(0,0,0,0.7)] dark:border-gray-700 dark:bg-gray-900"
+            style={{ x: carryX, y: carryY, width: carry.width }}
+            initial={{ scale: 1, opacity: 0.6 }}
+            animate={{ scale: 1.035, opacity: 1 }}
+            transition={{ type: "spring", stiffness: 520, damping: 26, mass: 0.7 }}
+          >
+            <div className={`absolute left-0 top-0 bottom-0 w-1 ${carry.accent}`} />
+            <p className="truncate py-2 pl-3 pr-3 text-xs font-semibold text-black dark:text-white/90">{carry.title}</p>
+          </motion.div>,
+          document.body,
+        )}
 
       <SlotModal
         key={slotDraft ? `${slotDraft.id ?? "new"}-${slotDraft.startMinutes}` : "closed"}
@@ -473,9 +609,16 @@ function ScheduleCard({
   onOpen,
   onMovePointer,
   onResizePointer,
-  onRemove,
+  done = false,
+  onToggleDone,
+  carried = false,
+  onTrash,
 }: {
+  onTrash?: () => void;
+  carried?: boolean;
   block: ScheduleBlock;
+  done?: boolean;
+  onToggleDone?: () => void;
   title: string;
   subtitle?: string;
   accent: string;
@@ -483,7 +626,6 @@ function ScheduleCard({
   onOpen: () => void;
   onMovePointer: (e: React.PointerEvent) => void;
   onResizePointer: (e: React.PointerEvent) => void;
-  onRemove: () => void;
 }) {
   const { t } = useLanguage();
   const height = blockHeightPx(block.startMinutes, block.durationMinutes);
@@ -492,9 +634,14 @@ function ScheduleCard({
       className={`absolute left-[60px] right-4 z-10 group overflow-hidden rounded-lg shadow-theme-xs ${
         kind === "free"
           ? "border border-dashed border-gray-300 bg-white/90 dark:border-gray-600 dark:bg-gray-900/90"
-          : "border border-indigo-100 bg-white dark:bg-gray-900 dark:border-gray-700"
+          : "border border-primary/40 bg-white dark:bg-gray-900 dark:border-gray-700"
       }`}
-      style={{ top: minutesToPx(block.startMinutes), height }}
+      style={{
+        top: minutesToPx(block.startMinutes),
+        height,
+        opacity: carried ? 0.35 : 1,
+        transition: "opacity var(--oq-dur-quick) var(--oq-ease-out)",
+      }}
       onPointerDown={onMovePointer}
       onClick={(e) => {
         e.stopPropagation();
@@ -502,35 +649,29 @@ function ScheduleCard({
       }}
     >
       <div className={`absolute left-0 top-0 bottom-0 w-1 ${accent}`} />
-      <div className="pl-2.5 pr-6 py-1 cursor-grab active:cursor-grabbing h-full">
-        <p
-          className="text-xs font-semibold text-black dark:text-white/90 truncate leading-tight"
-        >
-          {title}
-        </p>
+      <div className={`pl-2.5 py-1 ${done ? "pr-7" : "pr-2"} cursor-grab active:cursor-grabbing h-full`}>
+        <div className="flex items-center gap-1.5 min-w-0">
+          {onToggleDone && (
+            <CompleteCheck done={done} onToggle={onToggleDone} label={t("focus.markDone")} size={14} />
+          )}
+          <p className="min-w-0 flex-1 text-xs font-semibold truncate leading-tight">
+            <span className={`oq-strike ${done ? "oq-strike-on text-muted-foreground" : "text-black dark:text-white/90"}`}>
+              {title}
+            </span>
+          </p>
+        </div>
         {height >= 36 && (
-          <p className="text-[10px] text-black dark:text-gray-300 truncate">
+          <p className={`text-[10px] text-black dark:text-gray-300 truncate ${onToggleDone ? "pl-[20px]" : ""}`}>
             {minutesToTimeLabel(block.startMinutes)} – {minutesToTimeLabel(block.startMinutes + block.durationMinutes)}
             {subtitle ? ` · ${subtitle}` : ""}
           </p>
         )}
       </div>
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onRemove();
-        }}
-        onPointerDown={(e) => e.stopPropagation()}
-        className="absolute right-1 top-1 p-0.5 rounded text-gray-300 opacity-0 group-hover:opacity-100 hover:text-rose-500"
-        aria-label={t("routine.removeFromDay")}
-        title={
-          kind === "task"
-            ? t("routine.removeTaskSchedule")
-            : t("routine.removeFreeSlot")
-        }
-      >
-        <X size={12} />
-      </button>
+      {onTrash && (
+        <div className="absolute right-1 top-1">
+          <TrashAction show={done} onTrash={onTrash} size={12} className="p-0.5" />
+        </div>
+      )}
       <div className="absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize" onPointerDown={onResizePointer} />
     </div>
   );

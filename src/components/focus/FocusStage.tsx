@@ -2,27 +2,31 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Check,
   Minimize2,
   Pause,
   Play,
   RotateCcw,
   Settings2,
   SkipForward,
-  Square,
+  Maximize2,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { useTasks } from "@/context/TasksContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { useTheme } from "@/context/ThemeContext";
 import type { TranslationKey } from "@/i18n/translations";
 import { AmbientEngine, playChime } from "@/lib/ocean/ambient";
+import { playUiSound, setSoundSettings, useSoundSettings } from "@/lib/ocean/ui-sound";
+import { getThemeAppearance, sceneGradient } from "@/lib/ocean/theme-appearance";
+import CompleteCheck from "@/components/ocean/CompleteCheck";
 import {
   DEFAULT_FOCUS_SETTINGS,
   FOCUS_PRESETS,
   FOCUS_HISTORY_KEY,
   FOCUS_SETTINGS_KEY,
   FOCUS_THEMES,
+  isFocusThemeId,
   themeAssetPaths,
   type FocusSettings,
   type FocusThemeId,
@@ -40,14 +44,15 @@ const presetLabelKeys: Record<(typeof FOCUS_PRESETS)[number]["id"], TranslationK
 
 const themeLabelKeys: Record<FocusThemeId, { name: TranslationKey; sound: TranslationKey }> = {
   "oceano-quieto": { name: "focus.theme.oceano-quieto.name", sound: "focus.theme.oceano-quieto.sound" },
-  "canto-no-campo": { name: "focus.theme.canto-no-campo.name", sound: "focus.theme.canto-no-campo.sound" },
-  companhia: { name: "focus.theme.companhia.name", sound: "focus.theme.companhia.sound" },
-  estrada: { name: "focus.theme.estrada.name", sound: "focus.theme.estrada.sound" },
-  cafeteria: { name: "focus.theme.cafeteria.name", sound: "focus.theme.cafeteria.sound" },
-  chuva: { name: "focus.theme.chuva.name", sound: "focus.theme.chuva.sound" },
-  "onda-de-foco": { name: "focus.theme.onda-de-foco.name", sound: "focus.theme.onda-de-foco.sound" },
-  classico: { name: "focus.theme.classico.name", sound: "focus.theme.classico.sound" },
-  silencio: { name: "focus.theme.silencio.name", sound: "focus.theme.silencio.sound" },
+  "monte-fuji": { name: "focus.theme.monte-fuji.name", sound: "focus.theme.monte-fuji.sound" },
+  "dirigindo-no-rio": { name: "focus.theme.dirigindo-no-rio.name", sound: "focus.theme.dirigindo-no-rio.sound" },
+  "aurora-boreal": { name: "focus.theme.aurora-boreal.name", sound: "focus.theme.aurora-boreal.sound" },
+  "varanda-na-savana": { name: "focus.theme.varanda-na-savana.name", sound: "focus.theme.varanda-na-savana.sound" },
+  "nao-me-deixe-sozinho": { name: "focus.theme.nao-me-deixe-sozinho.name", sound: "focus.theme.nao-me-deixe-sozinho.sound" },
+  "ultimo-trem-para-casa": { name: "focus.theme.ultimo-trem-para-casa.name", sound: "focus.theme.ultimo-trem-para-casa.sound" },
+  "debaixo-do-mundo": { name: "focus.theme.debaixo-do-mundo.name", sound: "focus.theme.debaixo-do-mundo.sound" },
+  "farol-no-fim-do-mundo": { name: "focus.theme.farol-no-fim-do-mundo.name", sound: "focus.theme.farol-no-fim-do-mundo.sound" },
+  "orbita-silenciosa": { name: "focus.theme.orbita-silenciosa.name", sound: "focus.theme.orbita-silenciosa.sound" },
 };
 
 function loadSettings(): FocusSettings {
@@ -55,7 +60,13 @@ function loadSettings(): FocusSettings {
   try {
     const raw = window.localStorage.getItem(FOCUS_SETTINGS_KEY);
     if (!raw) return DEFAULT_FOCUS_SETTINGS;
-    return { ...DEFAULT_FOCUS_SETTINGS, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw) as Partial<FocusSettings>;
+    return {
+      ...DEFAULT_FOCUS_SETTINGS,
+      ...parsed,
+      // Themes removed from the catalog gracefully return to Ocean Quiet.
+      themeId: isFocusThemeId(parsed.themeId) ? parsed.themeId : DEFAULT_FOCUS_SETTINGS.themeId,
+    };
   } catch {
     return DEFAULT_FOCUS_SETTINGS;
   }
@@ -76,6 +87,7 @@ function phaseDuration(phase: Phase, settings: FocusSettings) {
 
 export default function FocusStage() {
   const { t } = useLanguage();
+  const { themeId, setThemeId } = useTheme();
   const { ready, tasksByBoard, getCategory, toggleDone, setStatus } = useTasks();
   const daily = tasksByBoard("daily");
   const [settings, setSettings] = useState<FocusSettings>(DEFAULT_FOCUS_SETTINGS);
@@ -85,9 +97,12 @@ export default function FocusStage() {
   const [completed, setCompleted] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
-  const [muted, setMuted] = useState(false);
+  // Ambient music follows the app-wide sound switches (header sound menu).
+  const sound = useSoundSettings();
+  const muted = !sound.master || !sound.ambient;
+  const ambientVolume = sound.ambientVolume;
   const [showSettings, setShowSettings] = useState(false);
-  const [videoOk, setVideoOk] = useState(false);
+  const [loadedVideoThemeId, setLoadedVideoThemeId] = useState<FocusThemeId | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -105,17 +120,30 @@ export default function FocusStage() {
     settingsRef.current = settings;
   }, [remaining, phase, completed, settings]);
 
-  const theme = FOCUS_THEMES.find((t) => t.id === settings.themeId) ?? FOCUS_THEMES[0];
+  // The app-wide theme is the source of truth. `settings.themeId` remains in the
+  // saved Focus settings so people coming from the previous version keep a valid
+  // settings payload while they migrate to the shared theme preference.
+  const activeThemeId = isFocusThemeId(themeId) ? themeId : settings.themeId;
+  const theme = FOCUS_THEMES.find((t) => t.id === activeThemeId) ?? FOCUS_THEMES[0];
   const assets = themeAssetPaths(theme.id);
+  const appearance = getThemeAppearance(theme.id);
   const selected = daily.find((t) => t.id === selectedId) ?? daily[0] ?? null;
 
+  // Coming from Home with "Focus on this": start with that card selected.
   useEffect(() => {
-    const loaded = loadSettings();
-    queueMicrotask(() => {
+    const id = new URLSearchParams(window.location.search).get("task");
+    if (id) setSelectedId(id);
+  }, []);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const loaded = loadSettings();
       setSettings(loaded);
       setRemaining(loaded.focusMinutes * 60 * 1000);
       setHydrated(true);
     });
+
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
@@ -123,11 +151,13 @@ export default function FocusStage() {
     window.localStorage.setItem(FOCUS_SETTINGS_KEY, JSON.stringify(settings));
   }, [settings, hydrated]);
 
+  const videoOk = loadedVideoThemeId === theme.id;
+
   const startSound = useCallback(async () => {
     if (muted) return;
     soundStarted.current = true;
-    await engineRef.current.start(theme, settings.volume);
-  }, [muted, theme, settings.volume]);
+    await engineRef.current.start(theme, ambientVolume);
+  }, [muted, theme, ambientVolume]);
 
   useEffect(() => {
     if (!soundStarted.current) return;
@@ -135,8 +165,10 @@ export default function FocusStage() {
       engineRef.current.stop();
       return;
     }
-    engineRef.current.start(theme, settings.volume);
-  }, [theme, muted, settings.volume]);
+    engineRef.current.start(theme, ambientVolume);
+    // Volume changes go through setVolume below, without restarting the sound.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [theme, muted]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -146,8 +178,8 @@ export default function FocusStage() {
   }, []);
 
   useEffect(() => {
-    engineRef.current.setVolume(muted ? 0 : settings.volume);
-  }, [settings.volume, muted]);
+    engineRef.current.setVolume(muted ? 0 : ambientVolume);
+  }, [ambientVolume, muted]);
 
   const advancePhase = () => {
     playChime();
@@ -202,6 +234,7 @@ export default function FocusStage() {
   };
 
   const handleStart = async () => {
+    playUiSound("start");
     await startSound();
     if (selected && phase === "focus") setStatus(selected.id, "doing");
     setRunning(true);
@@ -236,7 +269,7 @@ export default function FocusStage() {
 
   const total = phaseDuration(phase, settings);
   const progress = total === 0 ? 0 : 1 - remaining / total;
-  const radius = 112;
+  const radius = 138;
   const circ = 2 * Math.PI * radius;
   const phaseLabel =
     phase === "focus"
@@ -244,7 +277,9 @@ export default function FocusStage() {
       : phase === "break"
         ? t("focus.phase.break")
         : t("focus.phase.longBreak");
-  const ringColor = phase === "focus" ? "#7dd3fc" : phase === "break" ? "#6ee7b7" : "#c4b5fd";
+  // Focus glows in the scene's own light; breaks are a quieter white.
+  const ringColor = phase === "focus" ? "var(--oq-accent)" : "rgba(255,255,255,0.85)";
+  const ringGlow = phase === "focus" ? "color-mix(in srgb, var(--oq-accent) 55%, transparent)" : "rgba(255,255,255,0.35)";
 
   const openTasks = useMemo(() => daily.filter((t) => t.status !== "done"), [daily]);
 
@@ -255,84 +290,87 @@ export default function FocusStage() {
   return (
     <div
       ref={stageRef}
-      className={`relative min-h-[520px] overflow-hidden text-white ${
+      className={`relative min-h-[560px] overflow-hidden text-white ${
         fullscreen ? "h-dvh min-h-dvh" : "h-[calc(100dvh-76px)]"
       }`}
     >
-      {/* Theme covers live in /public and swap at runtime; next/image is less practical here. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={assets.cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      {/* The scene: artwork (and its video loop, when there is one), or a
+          painted gradient from the scene's palette while it has no art yet. */}
+      <div className="absolute inset-0" style={{ backgroundImage: sceneGradient(appearance, "scene") }} />
+      {appearance.hasArt && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={assets.ui} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      )}
+      {/* The scene's looping video fades in over the painted scene once it can play. */}
       <video
         key={theme.id}
-        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
+        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
           videoOk ? "opacity-100" : "opacity-0"
         }`}
-        src={assets.video}
         autoPlay
         loop
         muted
         playsInline
-        onCanPlay={() => setVideoOk(true)}
-        onError={() => setVideoOk(false)}
-      />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/35 to-black/70" />
+        preload="auto"
+        onCanPlay={() => setLoadedVideoThemeId(theme.id)}
+        onError={() => setLoadedVideoThemeId(null)}
+      >
+        <source src={assets.video} type="video/webm" />
+        <source src={assets.videoMp4} type="video/mp4" />
+      </video>
+      {/* Light veil: darker at the edges, clear in the middle where the scene lives. */}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_70%_at_60%_45%,transparent_0%,rgba(0,0,0,0.35)_100%)]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/45 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black/60 to-transparent" />
 
       <div className="relative z-10 flex h-full flex-col">
-        <header className="flex items-start justify-between gap-3 px-4 pt-4 sm:px-6">
+        <header className="flex items-start justify-between gap-4 px-4 pt-5 sm:px-8">
           <div className="min-w-0 max-w-xl">
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/60 mb-1">{t("focus.heading")}</p>
-            <OceanAssistant tone="onDark" className="mb-0">
-              {openTasks.length === 0
-                ? t("focus.assistantEmpty")
-                : t("focus.assistant")}
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-white/70 [text-shadow:0_1px_8px_rgba(0,0,0,0.5)]">
+              {t("focus.heading")}
+            </p>
+            <OceanAssistant tone="onDark" className="mb-0 [text-shadow:0_1px_10px_rgba(0,0,0,0.55)]">
+              {openTasks.length === 0 ? t("focus.assistantEmpty") : t("focus.assistant")}
             </OceanAssistant>
           </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            <button
-              onClick={() => setMuted((v) => !v)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15"
-              aria-label={muted ? t("focus.enableSound") : t("focus.mute")}
-              title={muted ? t("focus.enableSound") : t("focus.mute")}
+          <div className="oq-glass-dark flex flex-shrink-0 items-center gap-0.5 rounded-full p-1">
+            <IconButton
+              label={muted ? t("focus.enableSound") : t("focus.mute")}
+              onClick={() =>
+                muted ? setSoundSettings({ master: true, ambient: true }) : setSoundSettings({ ambient: false })
+              }
             >
-              {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-            </button>
-            <button
-              onClick={() => setShowSettings((v) => !v)}
-              className={`flex h-10 w-10 items-center justify-center rounded-xl backdrop-blur-md border border-white/15 ${
-                showSettings ? "bg-white/25" : "bg-white/10 hover:bg-white/20"
-              }`}
-              aria-label={t("focus.adjustTimes")}
-            >
-              <Settings2 size={18} />
-            </button>
-            <button
-              onClick={toggleFullscreen}
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15"
-              aria-label={fullscreen ? t("focus.exitFullscreen") : t("focus.fullscreen")}
-              title={fullscreen ? t("focus.exitFullscreen") : t("focus.fullscreen")}
-            >
-              {fullscreen ? <Minimize2 size={18} /> : <Square size={18} />}
-            </button>
+              {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+            </IconButton>
+            <IconButton label={t("focus.adjustTimes")} active={showSettings} onClick={() => setShowSettings((v) => !v)}>
+              <Settings2 size={17} />
+            </IconButton>
+            <IconButton label={fullscreen ? t("focus.exitFullscreen") : t("focus.fullscreen")} onClick={toggleFullscreen}>
+              {fullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+            </IconButton>
           </div>
         </header>
 
         {showSettings && (
-          <div className="mx-4 sm:mx-6 mt-2 rounded-2xl border border-white/15 bg-black/50 backdrop-blur-xl p-4 max-w-xl">
-            <p className="text-xs font-bold uppercase tracking-wide text-white/50 mb-3">{t("focus.pomodoroPace")}</p>
-            <div className="flex flex-wrap gap-2 mb-4">
-              {FOCUS_PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => applyPreset(p.focus, p.brk, p.longBreak)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold border ${
-                    settings.focusMinutes === p.focus && settings.breakMinutes === p.brk
-                      ? "bg-white text-slate-900 border-white"
-                      : "bg-white/10 border-white/15 hover:bg-white/20"
-                  }`}
-                >
-                  {t(presetLabelKeys[p.id])} · {p.focus}/{p.brk}
-                </button>
-              ))}
+          <div className="oq-glass-dark mx-4 mt-3 max-w-xl rounded-2xl p-4 sm:mx-8 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1">
+            <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/55">{t("focus.pomodoroPace")}</p>
+            <div className="mb-4 flex flex-wrap gap-2">
+              {FOCUS_PRESETS.map((p) => {
+                const on = settings.focusMinutes === p.focus && settings.breakMinutes === p.brk;
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => applyPreset(p.focus, p.brk, p.longBreak)}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors duration-[var(--oq-dur-quick)] ${
+                      on
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-white/15 bg-white/10 hover:bg-white/20"
+                    }`}
+                  >
+                    {t(presetLabelKeys[p.id])} · {p.focus}/{p.brk}
+                  </button>
+                );
+              })}
             </div>
             <div className="grid grid-cols-3 gap-3 text-sm">
               <NumberField
@@ -354,32 +392,31 @@ export default function FocusStage() {
                 onChange={(longBreakMinutes) => setSettings((s) => ({ ...s, longBreakMinutes }))}
               />
             </div>
-            <label className="flex items-center gap-3 mt-4 text-sm text-white/80">
-              <span className="w-16 text-xs uppercase tracking-wide text-white/50">{t("focus.sound")}</span>
+            <label className="mt-4 flex items-center gap-3 text-sm text-white/80">
+              <span className="w-16 text-[11px] uppercase tracking-wide text-white/55">{t("focus.sound")}</span>
               <input
                 type="range"
                 min={0}
                 max={1}
                 step={0.01}
-                value={settings.volume}
-                onChange={(e) => setSettings((s) => ({ ...s, volume: Number(e.target.value) }))}
-                className="flex-1 accent-sky-300"
+                value={ambientVolume}
+                onChange={(e) => setSoundSettings({ ambientVolume: Number(e.target.value) })}
+                className="flex-1 accent-primary"
               />
             </label>
           </div>
         )}
 
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(260px,340px)_1fr] gap-4 px-4 sm:px-6 py-4">
-          <aside className="min-h-0 rounded-2xl border border-white/15 bg-black/35 backdrop-blur-xl flex flex-col overflow-hidden">
-            <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
-              <h2 className="text-sm font-bold">{t("focus.todayFocus")}</h2>
-              <span className="text-xs text-white/50">{t("focus.openTasks", { count: openTasks.length })}</span>
+        <div className="oq-scroll flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-5 sm:px-8 lg:grid lg:grid-cols-[minmax(260px,330px)_1fr] lg:overflow-visible">
+          {/* Today's cards: a small glass card that hugs its list, not a wall. */}
+          <aside className="oq-glass-dark order-2 flex max-h-[44dvh] flex-shrink-0 flex-col self-stretch overflow-hidden rounded-2xl lg:order-none lg:min-h-0 lg:max-h-full lg:self-start">
+            <div className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-3.5">
+              <h2 className="text-sm font-semibold">{t("focus.todayFocus")}</h2>
+              <span className="text-[11px] text-white/55">{t("focus.openTasks", { count: openTasks.length })}</span>
             </div>
-            <div className="oq-scroll flex-1 overflow-y-auto p-3 space-y-2">
+            <div className="oq-scroll min-h-0 flex-1 space-y-1.5 overflow-y-auto px-2 pb-2">
               {daily.length === 0 && (
-                <p className="text-sm text-white/55 px-2 py-8 text-center leading-relaxed">
-                  {t("focus.emptyTasks")}
-                </p>
+                <p className="px-3 py-8 text-center text-sm leading-relaxed text-white/65">{t("focus.emptyTasks")}</p>
               )}
               {daily.map((task, index) => (
                 <FocusTaskRow
@@ -389,72 +426,80 @@ export default function FocusStage() {
                   categoryName={getCategory(task.categoryId)?.name}
                   selected={selected?.id === task.id}
                   onSelect={() => setSelectedId(task.id)}
-                  onToggle={() => toggleDone(task.id)}
+                  onToggle={() => {
+                    playUiSound(task.status === "done" ? "uncomplete" : "complete");
+                    toggleDone(task.id);
+                  }}
                 />
               ))}
             </div>
-            <div className="px-4 py-3 border-t border-white/10 text-[11px] text-white/45">
+            <div className="border-t border-white/10 px-4 py-2.5 text-[11px] text-white/55">
               {completed === 1
                 ? t("focus.completedBlock", { count: completed })
                 : t("focus.completedBlocks", { count: completed })}
             </div>
           </aside>
 
-          <div className="flex flex-col items-center justify-center min-h-[360px]">
-            <div className="relative">
-              <svg width="280" height="280" viewBox="0 0 280 280" className="-rotate-90">
-                <circle cx="140" cy="140" r={radius} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="10" />
+          {/* The timer: one glass disc in the scene, the controls right under it. */}
+          <div className="flex min-h-[380px] flex-shrink-0 flex-col items-center justify-center pb-2">
+            <div className="oq-glass-dark relative flex h-[300px] w-[300px] flex-shrink-0 items-center justify-center rounded-full">
+              <svg width="300" height="300" viewBox="0 0 300 300" className="absolute inset-0 -rotate-90" aria-hidden="true">
+                <circle cx="150" cy="150" r={radius} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="6" />
                 <circle
-                  cx="140"
-                  cy="140"
+                  cx="150"
+                  cy="150"
                   r={radius}
                   fill="none"
-                  stroke={ringColor}
-                  strokeWidth="10"
+                  strokeWidth="6"
                   strokeLinecap="round"
                   strokeDasharray={circ}
                   strokeDashoffset={circ * (1 - progress)}
-                  className="transition-[stroke-dashoffset] duration-200"
+                  style={{ stroke: ringColor, filter: `drop-shadow(0 0 10px ${ringGlow})` }}
+                  className="transition-[stroke-dashoffset] duration-300 ease-linear"
                 />
               </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-                <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-white/55 mb-1">{phaseLabel}</p>
-                <p className="text-5xl font-semibold tabular-nums tracking-tight">{formatMmSs(remaining)}</p>
-                <p className="mt-2 text-sm text-white/70 line-clamp-2">
-                  {phase === "focus"
-                    ? selected?.title || t("focus.chooseTask")
-                    : t("focus.breathe")}
+              <div className="relative flex flex-col items-center px-10 text-center">
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-white/70">{phaseLabel}</p>
+                <p
+                  className="font-moment text-[64px] font-semibold leading-none tracking-tight tabular-nums"
+                  role="timer"
+                  aria-live="off"
+                >
+                  {formatMmSs(remaining)}
+                </p>
+                <p className="mt-3 line-clamp-2 max-w-[200px] text-sm leading-snug text-white/80">
+                  {phase === "focus" ? selected?.title || t("focus.chooseTask") : t("focus.breathe")}
                 </p>
               </div>
             </div>
 
-            <div className="mt-6 flex items-center gap-2">
+            <div className="mt-6 flex items-center gap-2.5">
+              <button
+                onClick={handleSkip}
+                className="oq-glass-dark flex h-11 w-11 items-center justify-center rounded-full transition-transform duration-[var(--oq-dur-quick)] hover:bg-white/15 active:scale-95"
+                aria-label={t("focus.skipBlock")}
+                title={t("focus.skip")}
+              >
+                <SkipForward size={16} />
+              </button>
               {running ? (
                 <button
                   onClick={() => setRunning(false)}
-                  className="inline-flex items-center gap-2 rounded-full bg-white text-slate-900 px-6 py-2.5 text-sm font-bold hover:bg-white/90"
+                  className="inline-flex min-w-[148px] items-center justify-center gap-2 rounded-full bg-white px-7 py-3 text-sm font-semibold text-slate-900 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)] transition-transform duration-[var(--oq-dur-quick)] hover:bg-white/90 active:scale-[0.97]"
                 >
                   <Pause size={16} /> {t("focus.pause")}
                 </button>
               ) : (
                 <button
                   onClick={handleStart}
-                  className="inline-flex items-center gap-2 rounded-full bg-white text-slate-900 px-6 py-2.5 text-sm font-bold hover:bg-white/90"
+                  className="inline-flex min-w-[148px] items-center justify-center gap-2 rounded-full bg-primary px-7 py-3 text-sm font-semibold text-primary-foreground shadow-[0_10px_30px_-10px_var(--oq-accent)] transition-transform duration-[var(--oq-dur-quick)] hover:brightness-105 active:scale-[0.97]"
                 >
-                  <Play size={16} /> {t("focus.start")}
+                  <Play size={16} fill="currentColor" /> {t("focus.start")}
                 </button>
               )}
               <button
-                onClick={handleSkip}
-                className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 border border-white/15 hover:bg-white/20"
-                aria-label={t("focus.skipBlock")}
-                title={t("focus.skip")}
-              >
-                <SkipForward size={16} />
-              </button>
-              <button
                 onClick={handleReset}
-                className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 border border-white/15 hover:bg-white/20"
+                className="oq-glass-dark flex h-11 w-11 items-center justify-center rounded-full transition-transform duration-[var(--oq-dur-quick)] hover:bg-white/15 active:scale-95"
                 aria-label={t("focus.resetBlock")}
                 title={t("focus.reset")}
               >
@@ -464,28 +509,36 @@ export default function FocusStage() {
           </div>
         </div>
 
-        <div className="px-4 sm:px-6 pb-4">
-          <div className="oq-scroll flex gap-2 overflow-x-auto pb-1">
+        {/* Scenes: covers to switch the place you are focusing in. */}
+        <div className="px-4 pb-5 sm:px-8">
+          <div className="oq-scroll flex gap-2.5 overflow-x-auto pb-1" role="group" aria-label={t("themePicker.availableThemes")}>
             {FOCUS_THEMES.map((item) => {
               const active = item.id === theme.id;
-              const thumb = themeAssetPaths(item.id).cover;
+              const look = getThemeAppearance(item.id);
               return (
                 <button
                   key={item.id}
+                  aria-pressed={active}
                   onClick={() => {
-                    setVideoOk(false);
+                    setThemeId(item.id);
                     setSettings((s) => ({ ...s, themeId: item.id as FocusThemeId }));
                   }}
-                  className={`relative flex-shrink-0 w-36 overflow-hidden rounded-xl border text-left transition ${
-                    active ? "border-white ring-2 ring-white/70" : "border-white/15 hover:border-white/40"
+                  className={`group relative h-[68px] w-36 flex-shrink-0 overflow-hidden rounded-xl text-left transition-[transform,box-shadow] duration-[var(--oq-dur-base)] ease-[var(--oq-ease-out)] hover:-translate-y-0.5 ${
+                    active
+                      ? "ring-2 ring-white/90 ring-offset-2 ring-offset-black/40"
+                      : "ring-1 ring-white/15 hover:ring-white/40"
                   }`}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={thumb} alt="" className="h-16 w-full object-cover" />
-                  <span className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
-                  <span className="absolute bottom-1.5 left-2 right-2">
-                    <span className="block text-[11px] font-bold truncate">{t(themeLabelKeys[item.id].name)}</span>
-                    <span className="block text-[10px] text-white/65 truncate">{t(themeLabelKeys[item.id].sound)}</span>
+                  {look.hasArt ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={look.uiImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                  ) : (
+                    <span className="absolute inset-0" style={{ backgroundImage: sceneGradient(look, "scene") }} />
+                  )}
+                  <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+                  <span className="absolute bottom-1.5 left-2.5 right-2">
+                    <span className="block truncate text-[11px] font-semibold">{t(themeLabelKeys[item.id].name)}</span>
+                    <span className="block truncate text-[10px] text-white/70">{t(themeLabelKeys[item.id].sound)}</span>
                   </span>
                 </button>
               );
@@ -494,6 +547,33 @@ export default function FocusStage() {
         </div>
       </div>
     </div>
+  );
+}
+
+function IconButton({
+  label,
+  onClick,
+  active = false,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  active?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      aria-pressed={active || undefined}
+      className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-[var(--oq-dur-quick)] ${
+        active ? "bg-white/25" : "hover:bg-white/15"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -540,25 +620,32 @@ function FocusTaskRow({
   const done = task.status === "done";
   return (
     <div
-      className={`flex items-start gap-2 rounded-xl border px-2.5 py-2 cursor-pointer transition ${
-        selected ? "border-sky-300/80 bg-white/15" : "border-white/10 bg-white/5 hover:bg-white/10"
-      } ${done ? "opacity-50" : ""}`}
+      role="button"
+      tabIndex={0}
+      aria-pressed={selected}
       onClick={onSelect}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
+      className={`group flex cursor-pointer items-start gap-2.5 rounded-xl border px-2.5 py-2.5 transition-colors duration-[var(--oq-dur-quick)] ${
+        selected ? "border-primary/70 bg-white/[0.12]" : "border-transparent hover:bg-white/[0.07]"
+      }`}
     >
-      <span className="text-[11px] font-bold text-white/40 w-4 pt-0.5">{index}</span>
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggle();
-        }}
-        className="mt-0.5 flex-shrink-0 text-white/50 hover:text-white"
-        aria-label={t("focus.markDone")}
-      >
-        {done ? <Check size={16} /> : <span className="block h-4 w-4 rounded-full border border-white/40" />}
-      </button>
+      <span className={`w-4 pt-0.5 text-[11px] font-semibold tabular-nums ${selected ? "text-primary" : "text-white/45"}`}>
+        {index}
+      </span>
+      {/* The scene is always dark here, so the check's ring is drawn in white. */}
+      <span className="mt-px" style={{ "--color-muted-foreground": "rgba(255,255,255,0.75)" } as React.CSSProperties}>
+        <CompleteCheck done={done} onToggle={onToggle} label={t("focus.markDone")} size={16} />
+      </span>
       <div className="min-w-0 flex-1">
-        <p className={`text-sm leading-snug ${done ? "line-through text-white/50" : "text-white"}`}>{task.title}</p>
-        {categoryName && <p className="text-[10px] text-white/45 mt-0.5">{categoryName}</p>}
+        <p className={`text-sm leading-snug ${done ? "text-white/55" : "text-white"}`}>
+          <span className={`oq-strike ${done ? "oq-strike-on" : ""}`}>{task.title}</span>
+        </p>
+        {categoryName && <p className="mt-0.5 text-[11px] text-white/55">{categoryName}</p>}
       </div>
     </div>
   );

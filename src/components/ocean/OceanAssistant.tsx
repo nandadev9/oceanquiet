@@ -20,7 +20,7 @@ export default function OceanAssistant({
     >
       <Sparkles
         size={16}
-        className={`mt-0.5 flex-shrink-0 ${onDark ? "text-sky-300" : "text-indigo-400 dark:text-indigo-300"}`}
+        className={`mt-0.5 flex-shrink-0 ${onDark ? "text-sky-300" : "text-primary dark:text-primary"}`}
         aria-hidden
       />
       <span>{children}</span>

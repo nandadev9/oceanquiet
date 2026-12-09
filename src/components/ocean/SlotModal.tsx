@@ -76,7 +76,7 @@ export default function SlotModal({
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && save()}
             placeholder={t("slot.titlePlaceholder")}
-            className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-indigo-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+            className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-primary dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
           />
         </div>
         <div>
@@ -112,7 +112,7 @@ export default function SlotModal({
               type="time"
               value={time}
               onChange={(e) => setTime(e.target.value)}
-              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-indigo-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-primary dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
             />
           </div>
           <div>
@@ -120,7 +120,7 @@ export default function SlotModal({
             <select
               value={duration}
               onChange={(e) => setDuration(Number(e.target.value))}
-              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-indigo-400 bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:border-primary bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
             >
               {DURATION_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -134,7 +134,7 @@ export default function SlotModal({
       <div className="flex items-center gap-2 mt-6">
         <button
           onClick={save}
-          className="flex-1 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700"
+          className="flex-1 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/85"
         >
           {t("slot.save")}
         </button>

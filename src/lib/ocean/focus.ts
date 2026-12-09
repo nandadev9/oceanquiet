@@ -1,13 +1,17 @@
-export type FocusThemeId =
-  | "oceano-quieto"
-  | "canto-no-campo"
-  | "companhia"
-  | "estrada"
-  | "cafeteria"
-  | "chuva"
-  | "onda-de-foco"
-  | "classico"
-  | "silencio";
+export const FOCUS_THEME_IDS = [
+  "oceano-quieto",
+  "monte-fuji",
+  "dirigindo-no-rio",
+  "aurora-boreal",
+  "varanda-na-savana",
+  "nao-me-deixe-sozinho",
+  "ultimo-trem-para-casa",
+  "debaixo-do-mundo",
+  "farol-no-fim-do-mundo",
+  "orbita-silenciosa",
+] as const;
+
+export type FocusThemeId = (typeof FOCUS_THEME_IDS)[number];
 
 export type ProceduralSound =
   | "ocean"
@@ -31,68 +35,79 @@ export interface FocusTheme {
 export const FOCUS_THEMES: FocusTheme[] = [
   {
     id: "oceano-quieto",
-    name: "Oceano quieto",
-    tagline: "O mar no ritmo da respiração",
-    soundHint: "ondas lentas",
+    name: "Oceano Quieto",
+    tagline: "Um refúgio de frente para o mar, feito para observar as ondas.",
+    soundHint: "ondas contínuas e brisa",
     procedural: "ocean",
   },
   {
-    id: "canto-no-campo",
-    name: "Canto no campo",
-    tagline: "Pássaros e manhã sem pressa",
-    soundHint: "canto dos pássaros",
+    id: "monte-fuji",
+    name: "Monte Fuji",
+    tagline: "Uma casa japonesa tranquila diante do Fuji e de um lago.",
+    soundHint: "água, vento e aves distantes",
     procedural: "birds",
   },
   {
-    id: "companhia",
-    name: "Companhia",
-    tagline: "Alguém trabalhando perto de você",
-    soundHint: "mesa compartilhada",
-    procedural: "office",
-  },
-  {
-    id: "estrada",
-    name: "Estrada sem pressa",
-    tagline: "Motor baixo, paisagem passando",
-    soundHint: "carro em viagem calma",
+    id: "dirigindo-no-rio",
+    name: "Dirigindo no Rio",
+    tagline: "Uma viagem sem pressa pela orla do Rio no começo da noite.",
+    soundHint: "asfalto, motor baixo, vento e mar",
     procedural: "car",
   },
   {
-    id: "cafeteria",
-    name: "Cafeteria",
-    tagline: "Xícaras, conversas ao fundo",
-    soundHint: "café cheio",
-    procedural: "cafe",
-  },
-  {
-    id: "chuva",
-    name: "Chuva na janela",
-    tagline: "Gotas no vidro, mundo lá fora",
-    soundHint: "chuva constante",
-    procedural: "rain",
-  },
-  {
-    id: "onda-de-foco",
-    name: "Onda de foco",
-    tagline: "Frequência suave para o cérebro TDAH",
-    soundHint: "ruído marrom + 40 Hz",
-    procedural: "binaural",
-  },
-  {
-    id: "classico",
-    name: "Clássico",
-    tagline: "Sala vazia, instrumento à espera",
-    soundHint: "piano / orquestra (arquivo)",
+    id: "aurora-boreal",
+    name: "Aurora Boreal",
+    tagline: "Um motorhome na neve, diante de uma aurora imensa.",
+    soundHint: "vento e aquecedor distante",
     procedural: "pad",
   },
   {
-    id: "silencio",
-    name: "Silêncio total",
-    tagline: "Nada além do que você escolheu fazer",
-    soundHint: "sem som",
-    procedural: "none",
+    id: "varanda-na-savana",
+    name: "Varanda na Savana",
+    tagline: "Uma varanda confortável olhando a savana ao longe.",
+    soundHint: "vento e aves da savana",
+    procedural: "birds",
+  },
+  {
+    id: "nao-me-deixe-sozinho",
+    name: "Não me deixe sozinho",
+    tagline: "Uma noite acolhedora de trabalho em companhia silenciosa.",
+    soundHint: "teclados e murmúrios distantes",
+    procedural: "office",
+  },
+  {
+    id: "ultimo-trem-para-casa",
+    name: "Último Trem para Casa",
+    tagline: "Uma janela de trem quase vazia enquanto a cidade passa.",
+    soundHint: "trilhos, vibração e ventilação",
+    procedural: "car",
+  },
+  {
+    id: "debaixo-do-mundo",
+    name: "Debaixo do Mundo",
+    tagline: "Uma sala de observação submarina diante da imensidão azul.",
+    soundHint: "água abafada e ambiente submarino",
+    procedural: "ocean",
+  },
+  {
+    id: "farol-no-fim-do-mundo",
+    name: "Farol no Fim do Mundo",
+    tagline: "Um refúgio numa ilha remota, entre o oceano e os penhascos.",
+    soundHint: "ondas, vento e chuva fina",
+    procedural: "ocean",
+  },
+  {
+    id: "orbita-silenciosa",
+    name: "Órbita Silenciosa",
+    tagline: "Uma estação espacial minimalista diante da Terra.",
+    soundHint: "ventilação e hum suave",
+    procedural: "pad",
   },
 ];
+
+export function isFocusThemeId(value: unknown): value is FocusThemeId {
+  return typeof value === "string" && (FOCUS_THEME_IDS as readonly string[]).includes(value);
+}
 
 export const FOCUS_PRESETS = [
   { id: "leve", label: "Leve", focus: 15, brk: 5, longBreak: 15 },
@@ -121,12 +136,58 @@ export const DEFAULT_FOCUS_SETTINGS: FocusSettings = {
   volume: 0.45,
 };
 
+/**
+ * `theme.png` and `reference.png` are the standard names for new theme folders.
+ * Ocean Quiet already has its first artwork under the descriptive filenames below,
+ * so it is kept as a supported migration exception instead of duplicating a 2.4 MB
+ * image in public.
+ */
+const THEME_IMAGE_FILENAMES: Record<FocusThemeId, { ui: string; reference: string }> = {
+  "oceano-quieto": {
+    ui: "ocean-quiet_theme.png",
+    reference: "ocean-quiet_reference.png",
+  },
+  "debaixo-do-mundo": {
+    ui: "debaixo-do-mundo_theme.png",
+    reference: "debaixo-do-mundo_reference.png",
+  },
+  "monte-fuji": { ui: "theme.png", reference: "reference.png" },
+  "dirigindo-no-rio": { ui: "theme.png", reference: "reference.png" },
+  "aurora-boreal": { ui: "theme.png", reference: "reference.png" },
+  "varanda-na-savana": { ui: "theme.png", reference: "reference.png" },
+  "nao-me-deixe-sozinho": { ui: "theme.png", reference: "reference.png" },
+  "ultimo-trem-para-casa": { ui: "theme.png", reference: "reference.png" },
+  "farol-no-fim-do-mundo": { ui: "theme.png", reference: "reference.png" },
+  "orbita-silenciosa": { ui: "theme.png", reference: "reference.png" },
+};
+
+/**
+ * Scenes that already have their artwork in /public. The others get a painted
+ * gradient built from their palette (see sceneGradient) instead of a broken
+ * image. Add a theme here once its theme.png is in its folder.
+ */
+// Empty for now: the old still images were retired; each scene will get a
+// short looping video (loop.mp4 / loop.webm) instead.
+const THEMES_WITH_ART: ReadonlySet<FocusThemeId> = new Set<FocusThemeId>([]);
+
+export function themeHasArt(id: FocusThemeId): boolean {
+  return THEMES_WITH_ART.has(id);
+}
+
 export function themeAssetPaths(id: FocusThemeId) {
   const base = `/focus/themes/${id}`;
+  const images = THEME_IMAGE_FILENAMES[id];
+  const ui = `${base}/${images.ui}`;
   return {
-    cover: `${base}/cover.jpg`,
+    /** App-wide visual theme image and Focus fallback when there is no video. */
+    ui,
+    /** Creative reference only; deliberately not rendered by the app. */
+    reference: `${base}/${images.reference}`,
     video: `${base}/loop.webm`,
+    videoMp4: `${base}/loop.mp4`,
     audioMp3: `${base}/audio.mp3`,
     audioOgg: `${base}/audio.ogg`,
+    /** @deprecated Use `ui`. Kept while callers migrate from the old cover.jpg contract. */
+    cover: ui,
   };
 }

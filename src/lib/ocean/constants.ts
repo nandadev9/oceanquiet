@@ -3,8 +3,8 @@ import type { Category, CategoryColor, EventColor, TaskBoard, TaskStatus } from 
 export const CAT_NAME_LIMIT = 15;
 
 export const COLOR_OPTIONS: CategoryColor[] = [
-  { name: "violet", dot: "bg-violet-500", badge: "bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300" },
-  { name: "indigo", dot: "bg-indigo-500", badge: "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300" },
+  { name: "violet", dot: "bg-teal-400", badge: "bg-teal-50 text-teal-700 dark:bg-teal-400/15 dark:text-teal-200" },
+  { name: "indigo", dot: "bg-cyan-400", badge: "bg-cyan-50 text-cyan-800 dark:bg-cyan-400/15 dark:text-cyan-200" },
   { name: "emerald", dot: "bg-emerald-500", badge: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
   { name: "amber", dot: "bg-amber-500", badge: "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" },
   { name: "rose", dot: "bg-rose-500", badge: "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" },
@@ -22,8 +22,8 @@ export const STATUS_META: Record<
   },
   doing: {
     label: "Fazendo",
-    dot: "bg-indigo-500",
-    badge: "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300",
+    dot: "bg-primary",
+    badge: "bg-primary/15 text-primary",
   },
   done: {
     label: "Feito",
@@ -54,8 +54,8 @@ export const DAY_PERIODS = [
   { id: "amanhecer", label: "Amanhecer", startHour: 5, endHour: 7, tint: "bg-amber-50/70 dark:bg-amber-500/5" },
   { id: "manha", label: "Manhã", startHour: 7, endHour: 12, tint: "bg-sky-50/60 dark:bg-sky-500/5" },
   { id: "tarde", label: "Tarde", startHour: 12, endHour: 18, tint: "bg-orange-50/50 dark:bg-orange-500/5" },
-  { id: "entardecer", label: "Entardecer", startHour: 18, endHour: 21, tint: "bg-violet-50/60 dark:bg-violet-500/5" },
-  { id: "noite", label: "Noite", startHour: 21, endHour: 24, tint: "bg-indigo-50/40 dark:bg-indigo-500/5" },
+  { id: "entardecer", label: "Entardecer", startHour: 18, endHour: 21, tint: "bg-orange-50/40 dark:bg-highlight/5" },
+  { id: "noite", label: "Noite", startHour: 21, endHour: 24, tint: "bg-sky-50/40 dark:bg-sky-500/[0.04]" },
   { id: "madrugada", label: "Madrugada", startHour: 0, endHour: 5, tint: "bg-slate-100/70 dark:bg-white/[0.03]" },
 ] as const;
 
@@ -65,11 +65,11 @@ export const EVENT_SIGNALS: Record<
 > = {
   primary: {
     label: "Primária",
-    swatch: "bg-indigo-500",
-    bar: "bg-indigo-500",
-    bg: "#e0e7ff",
-    border: "#4f46e5",
-    text: "#312e81",
+    swatch: "bg-primary",
+    bar: "bg-primary",
+    bg: "#fdf1d2",
+    border: "#d9a640",
+    text: "#5c3d08",
   },
   danger: {
     label: "Urgente",

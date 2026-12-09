@@ -2,728 +2,457 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import type { LucideIcon } from "lucide-react";
-import {
-  ArrowRight,
-  BookHeart,
-  Brain,
-  CalendarDays,
-  CheckCircle2,
-  ChevronRight,
-  CircleDot,
-  Clock3,
-  ListChecks,
-  MoonStar,
-  Sparkles,
-  Sun,
-  Sunrise,
-  Target,
-} from "lucide-react";
+import { ArrowRight, CalendarClock, Play } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useI18n } from "@/context/LanguageContext";
 import { useTasks } from "@/context/TasksContext";
-import type { Locale, TranslationKey } from "@/i18n/translations";
-import WeatherCard from "./WeatherCard";
+import type { Locale } from "@/i18n/translations";
+import { addDaysISO, formatLongDate, minutesToTimeLabel, nowMinutes, todayISO } from "@/lib/ocean/dates";
+import { FOCUS_HISTORY_KEY } from "@/lib/ocean/focus";
+import { playUiSound } from "@/lib/ocean/ui-sound";
+import type { ScheduleBlock, Task } from "@/lib/ocean/types";
+import CompleteCheck from "@/components/ocean/CompleteCheck";
+import Panel, { Eyebrow } from "@/components/ocean/Panel";
 
-const DAILY_NOTES: Record<Locale, readonly string[]> = {
-  "pt-BR": [
-    "Você não precisa resolver a semana inteira hoje. Escolha o próximo passo possível.",
-    "Um ritmo gentil também é um ritmo produtivo. Deixe espaço entre uma coisa e outra.",
-    "Quando tudo parecer urgente, volte ao corpo: água, ar, uma pausa e só então decida.",
-    "Começar pequeno não diminui a importância do que você quer construir.",
-    "Organizar a mente também pode ser tirar uma única tarefa da frente, sem pressa.",
-    "Seu foco não precisa ser perfeito para ser valioso. Proteja alguns minutos de presença.",
-    "Há dias de avançar e dias de sustentar. Os dois fazem parte da jornada.",
-    "Uma lista curta pode ser mais acolhedora que uma lista completa.",
-    "O que cabe em cinco minutos merece existir: pequenos começos criam movimento.",
-    "Se o plano mudar, você não falhou. Apenas está encontrando outro caminho.",
-    "Terminar uma pequena tarefa é uma forma de dizer ao seu cérebro: eu consigo continuar.",
-    "Cuide do seu amanhã deixando uma coisa um pouco mais leve para a pessoa que você será.",
-  ],
-  en: [
-    "You do not need to solve the whole week today. Choose the next possible step.",
-    "A gentle pace is productive too. Leave room between one thing and the next.",
-    "When everything feels urgent, return to your body: water, air, a pause, then decide.",
-    "Starting small does not make what you want to build any less important.",
-    "Organizing your mind can be simply moving one task out of the way, without rushing.",
-    "Your focus does not need to be perfect to be valuable. Protect a few present minutes.",
-    "Some days are for moving forward and some are for holding steady. Both belong to the journey.",
-    "A short list can feel more welcoming than a complete list.",
-    "What fits in five minutes deserves to exist: small starts create movement.",
-    "If the plan changes, you have not failed. You are simply finding another path.",
-    "Finishing a small task tells your brain: I can keep going.",
-    "Care for tomorrow by making one thing a little lighter for the person you will be.",
-  ],
-  es: [
-    "No necesitas resolver toda la semana hoy. Elige el próximo paso posible.",
-    "Un ritmo amable también es productivo. Deja espacio entre una cosa y otra.",
-    "Cuando todo parezca urgente, vuelve al cuerpo: agua, aire, una pausa y después decide.",
-    "Empezar poco a poco no disminuye la importancia de lo que quieres construir.",
-    "Organizar la mente también puede ser quitar una sola tarea del camino, sin prisa.",
-    "Tu enfoque no necesita ser perfecto para ser valioso. Protege unos minutos de presencia.",
-    "Hay días para avanzar y días para sostenerse. Ambos forman parte del camino.",
-    "Una lista corta puede ser más acogedora que una lista completa.",
-    "Lo que cabe en cinco minutos merece existir: los comienzos pequeños crean movimiento.",
-    "Si el plan cambia, no has fallado. Solo estás encontrando otro camino.",
-    "Terminar una pequeña tarea le dice a tu cerebro: puedo continuar.",
-    "Cuida tu mañana haciendo una cosa un poco más ligera para la persona que serás.",
-  ],
+/**
+ * Home answers one question: "what now?". One panel shows the present (the
+ * task to do now and the shape of the day), one the short list for today, one
+ * a calm look at the week. No grid of small cards.
+ */
+
+type Copy = {
+  morning: string;
+  afternoon: string;
+  evening: string;
+  now: string;
+  next: string;
+  focusOnThis: string;
+  markDone: string;
+  nothingNow: string;
+  nothingNowHint: string;
+  planDay: string;
+  yourDay: string;
+  emptyDay: string;
+  openRoutine: string;
+  today: string;
+  todayEmpty: string;
+  organize: string;
+  week: string;
+  weekSentence: (done: number, minutes: number) => string;
+  todaySentence: (done: number, minutes: number) => string;
+  doneLabel: string;
+  notes: readonly string[];
 };
 
-type QuickLink = {
-  href: string;
-  label: string;
-  description: string;
-  icon: LucideIcon;
-  iconClassName: string;
-  iconWrapClassName: string;
+const COPY: Record<Locale, Copy> = {
+  "pt-BR": {
+    morning: "Bom dia",
+    afternoon: "Boa tarde",
+    evening: "Boa noite",
+    now: "Agora",
+    next: "Em seguida",
+    focusOnThis: "Focar nisso",
+    markDone: "Marcar como feito",
+    nothingNow: "Nada pedindo sua atenção agora.",
+    nothingNowHint: "Escolha um card para hoje na Rotina. Um só já é o bastante.",
+    planDay: "Planejar o dia",
+    yourDay: "Seu dia",
+    emptyDay: "Nada marcado na rotina de hoje.",
+    openRoutine: "Abrir a Rotina",
+    today: "Foco de hoje",
+    todayEmpty: "A lista de hoje está vazia. Puxe cards da semana na Rotina.",
+    organize: "Organizar na Rotina",
+    week: "Sua semana",
+    weekSentence: (d, m) =>
+      `Nos últimos sete dias você concluiu ${d} ${d === 1 ? "tarefa" : "tarefas"} e focou ${m} ${m === 1 ? "minuto" : "minutos"}.`,
+    todaySentence: (d, m) => `Hoje: ${d} ${d === 1 ? "feita" : "feitas"} · ${m} min de foco`,
+    doneLabel: "concluídas",
+    notes: [
+      "Você não precisa resolver a semana inteira hoje. Escolha o próximo passo possível.",
+      "Um ritmo gentil também é um ritmo produtivo.",
+      "Uma lista curta pode ser mais acolhedora que uma lista completa.",
+      "Se o plano mudar, você não falhou. Apenas está encontrando outro caminho.",
+      "Terminar uma pequena tarefa diz ao seu cérebro: eu consigo continuar.",
+      "O que cabe em cinco minutos merece existir.",
+    ],
+  },
+  en: {
+    morning: "Good morning",
+    afternoon: "Good afternoon",
+    evening: "Good evening",
+    now: "Now",
+    next: "Up next",
+    focusOnThis: "Focus on this",
+    markDone: "Mark as done",
+    nothingNow: "Nothing is asking for your attention right now.",
+    nothingNowHint: "Pick a card for today in Routine. One is enough.",
+    planDay: "Plan the day",
+    yourDay: "Your day",
+    emptyDay: "Nothing scheduled in today's routine.",
+    openRoutine: "Open Routine",
+    today: "Today's focus",
+    todayEmpty: "Today's list is empty. Pull cards from the week in Routine.",
+    organize: "Organize in Routine",
+    week: "Your week",
+    weekSentence: (d, m) =>
+      `In the last seven days you finished ${d} ${d === 1 ? "task" : "tasks"} and focused for ${m} ${m === 1 ? "minute" : "minutes"}.`,
+    todaySentence: (d, m) => `Today: ${d} done · ${m} min of focus`,
+    doneLabel: "done",
+    notes: [
+      "You do not need to solve the whole week today. Choose the next possible step.",
+      "A gentle pace is a productive pace too.",
+      "A short list can feel more welcoming than a complete one.",
+      "If the plan changes, you have not failed. You are finding another path.",
+      "Finishing a small task tells your brain: I can keep going.",
+      "What fits in five minutes deserves to exist.",
+    ],
+  },
+  es: {
+    morning: "Buenos días",
+    afternoon: "Buenas tardes",
+    evening: "Buenas noches",
+    now: "Ahora",
+    next: "Después",
+    focusOnThis: "Enfocarme en esto",
+    markDone: "Marcar como hecha",
+    nothingNow: "Nada pide tu atención ahora.",
+    nothingNowHint: "Elige una tarjeta para hoy en Rutina. Una basta.",
+    planDay: "Planear el día",
+    yourDay: "Tu día",
+    emptyDay: "Nada agendado en la rutina de hoy.",
+    openRoutine: "Abrir Rutina",
+    today: "Enfoque de hoy",
+    todayEmpty: "La lista de hoy está vacía. Trae tarjetas de la semana en Rutina.",
+    organize: "Organizar en Rutina",
+    week: "Tu semana",
+    weekSentence: (d, m) =>
+      `En los últimos siete días terminaste ${d} ${d === 1 ? "tarea" : "tareas"} y te enfocaste ${m} ${m === 1 ? "minuto" : "minutos"}.`,
+    todaySentence: (d, m) => `Hoy: ${d} hechas · ${m} min de enfoque`,
+    doneLabel: "hechas",
+    notes: [
+      "No necesitas resolver toda la semana hoy. Elige el próximo paso posible.",
+      "Un ritmo amable también es productivo.",
+      "Una lista corta puede ser más acogedora que una completa.",
+      "Si el plan cambia, no fallaste. Estás encontrando otro camino.",
+      "Terminar una tarea pequeña le dice a tu cerebro: puedo seguir.",
+      "Lo que cabe en cinco minutos merece existir.",
+    ],
+  },
 };
 
-type DayPhase = "morning" | "afternoon" | "night";
+type FocusLog = { date: string; minutes: number };
 
-function getDayPhase(hour: number | null): DayPhase {
-  if (hour === null || hour < 12) return "morning";
-  if (hour < 18) return "afternoon";
-  return "night";
-}
-
-function GreetingSkyScene({ phase, ariaLabel }: { phase: DayPhase; ariaLabel: string }) {
-  const isNight = phase === "night";
-
-  return (
-    <div
-      className={`ocean-greeting-scene ocean-greeting-scene--${phase}`}
-      role="img"
-      aria-label={ariaLabel}
-    >
-      <div className="ocean-greeting-scene__glow" />
-      {!isNight ? (
-        <>
-          <div className="ocean-greeting-scene__sun" />
-          <div className="ocean-greeting-scene__rays" aria-hidden="true">
-            {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
-              <span key={angle} style={{ transform: `rotate(${angle}deg) translateY(-55px)` }} />
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="ocean-greeting-scene__moon" aria-hidden="true">
-            <span />
-          </div>
-          <div className="ocean-greeting-scene__stars" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-          </div>
-        </>
-      )}
-      <div className="ocean-greeting-scene__cloud ocean-greeting-scene__cloud--far" aria-hidden="true" />
-      <div className="ocean-greeting-scene__cloud ocean-greeting-scene__cloud--near" aria-hidden="true" />
-      <div className="ocean-greeting-scene__wave ocean-greeting-scene__wave--back" aria-hidden="true" />
-      <div className="ocean-greeting-scene__wave ocean-greeting-scene__wave--front" aria-hidden="true" />
-    </div>
-  );
-}
-
-function getGreeting(hour: number | null, t: (key: TranslationKey) => string) {
-  if (hour === null) return t("home.greeting.hello");
-  if (hour < 12) return t("home.greeting.morning");
-  if (hour < 18) return t("home.greeting.afternoon");
-  return t("home.greeting.night");
-}
-
-function firstName(name: string | null | undefined, fallback: string) {
-  const value = name?.trim().split(/\s+/)[0];
-  return value || fallback;
-}
-
-function localDateKey(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function readableDate(date: Date, locale: string) {
-  return new Intl.DateTimeFormat(locale, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  })
-    .format(date)
-    .replace(/^./, (letter) => letter.toUpperCase());
-}
-
-function TaskRow({ title, done, category }: { title: string; done: boolean; category?: string }) {
-  return (
-    <li className="group flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.045]">
-      <span
-        className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors ${
-          done
-            ? "border-teal-500 bg-teal-500 text-white"
-            : "border-slate-300 bg-white text-transparent group-hover:border-teal-400 dark:border-slate-600 dark:bg-slate-900"
-        }`}
-      >
-        <CheckCircle2 size={13} strokeWidth={3} />
-      </span>
-      <span className={`min-w-0 flex-1 truncate text-sm font-medium ${done ? "text-slate-400 line-through dark:text-slate-500" : "text-slate-700 dark:text-slate-200"}`}>
-        {title}
-      </span>
-      {category ? <span className="hidden rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-500 sm:inline dark:bg-white/5 dark:text-slate-400">{category}</span> : null}
-    </li>
-  );
-}
-
-function QuickAccessCard({ item }: { item: QuickLink }) {
-  const Icon = item.icon;
-
-  return (
-    <Link
-      href={item.href}
-      className="group relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-teal-200 hover:shadow-xl hover:shadow-teal-950/[0.07] dark:border-slate-800 dark:bg-slate-900/80 dark:hover:border-teal-500/30 dark:hover:shadow-black/20"
-    >
-      <span className={`grid h-11 w-11 place-items-center rounded-2xl ${item.iconWrapClassName}`}>
-        <Icon className={item.iconClassName} size={21} strokeWidth={1.9} />
-      </span>
-      <p className="mt-5 text-base font-bold text-slate-900 dark:text-white">{item.label}</p>
-      <p className="mt-1.5 text-sm leading-5 text-slate-500 dark:text-slate-400">{item.description}</p>
-      <ArrowRight className="absolute bottom-5 right-5 text-slate-300 transition-all duration-300 group-hover:translate-x-1 group-hover:text-teal-600 dark:text-slate-600 dark:group-hover:text-teal-300" size={19} />
-    </Link>
-  );
+function readFocusLog(): FocusLog[] {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(FOCUS_HISTORY_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
 export default function OceanHome() {
   const { user } = useAuth();
-  const { dateLocale, locale, t } = useI18n();
-  const { ready, activeTasks, categories, schedule } = useTasks();
-  const [hour, setHour] = useState<number | null>(null);
-  const [today, setToday] = useState("");
-  const [todayLabel, setTodayLabel] = useState("");
-  const [quoteIndex, setQuoteIndex] = useState(0);
-  const [entered, setEntered] = useState(false);
+  const { locale, dateLocale } = useI18n();
+  const copy = COPY[locale];
+  const { ready, tasks, tasksByBoard, scheduleForDate, getTask, getCategory, toggleDone } = useTasks();
+  const [now, setNow] = useState<number | null>(null);
+  const [focusLog, setFocusLog] = useState<FocusLog[]>([]);
+  const today = todayISO();
 
   useEffect(() => {
+    const tick = () => setNow(nowMinutes());
+    // Read the clock and the focus history after mount (both are client-only).
     const frame = window.requestAnimationFrame(() => {
-      const now = new Date();
-      setHour(now.getHours());
-      setToday(localDateKey(now));
-      setTodayLabel(readableDate(now, dateLocale));
-      setQuoteIndex(now.getDate() % DAILY_NOTES[locale].length);
-      setEntered(true);
+      tick();
+      setFocusLog(readFocusLog());
     });
-    return () => window.cancelAnimationFrame(frame);
-  }, [dateLocale, locale]);
-
-  const overview = useMemo(() => {
-    const active = activeTasks.filter((task) => task.status !== "done");
-    const done = activeTasks.filter((task) => task.status === "done");
-    const daily = active.filter((task) => task.board === "daily");
-    const scheduledToday = today ? schedule.filter((block) => block.date === today) : [];
-    const categoryName = (categoryId: string) => categories.find((category) => category.id === categoryId)?.name;
-    const visibleTasks = [...daily, ...active.filter((task) => task.board !== "daily")].slice(0, 4);
-    const progressDone = done.filter((task) => task.completedAt?.slice(0, 10) === today).length;
-
-    return {
-      active,
-      daily,
-      done,
-      scheduledToday,
-      visibleTasks,
-      progressDone,
-      categoryName,
+    const id = window.setInterval(tick, 30_000);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearInterval(id);
     };
-  }, [activeTasks, categories, schedule, today]);
+  }, []);
 
-  const quickLinks: QuickLink[] = [
-    {
-      href: "/rotina",
-      label: t("home.quick.routine"),
-      description: overview.daily.length ? t(overview.daily.length === 1 ? "home.quick.routineOne" : "home.quick.routineMany", { count: overview.daily.length }) : t("home.quick.routineNone"),
-      icon: CalendarDays,
-      iconClassName: "text-teal-700 dark:text-teal-300",
-      iconWrapClassName: "bg-teal-50 dark:bg-teal-400/10",
-    },
-    {
-      href: "/tasks",
-      label: t("home.quick.tasks"),
-      description: overview.active.length ? t(overview.active.length === 1 ? "home.quick.tasksOne" : "home.quick.tasksMany", { count: overview.active.length }) : t("home.quick.tasksNone"),
-      icon: ListChecks,
-      iconClassName: "text-blue-700 dark:text-blue-300",
-      iconWrapClassName: "bg-blue-50 dark:bg-blue-400/10",
-    },
-    {
-      href: "/foco",
-      label: t("home.quick.focus"),
-      description: t("home.quick.focusDescription"),
-      icon: Target,
-      iconClassName: "text-violet-700 dark:text-violet-300",
-      iconWrapClassName: "bg-violet-50 dark:bg-violet-400/10",
-    },
-    {
-      href: "/jornada",
-      label: t("home.quick.journey"),
-      description: t("home.quick.journeyDescription"),
-      icon: BookHeart,
-      iconClassName: "text-rose-700 dark:text-rose-300",
-      iconWrapClassName: "bg-rose-50 dark:bg-rose-400/10",
-    },
-  ];
+  const daily = tasksByBoard("daily");
+  const blocks = useMemo(
+    () => [...scheduleForDate(today)].sort((a, b) => a.startMinutes - b.startMinutes),
+    [scheduleForDate, today],
+  );
 
-  const transitionClass = entered ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0";
-  const greetingIcon =
-    hour !== null && hour >= 18 ? (
-      <MoonStar size={18} />
-    ) : hour !== null && hour >= 12 ? (
-      <Sun size={18} />
-    ) : (
-      <Sunrise size={18} />
-    );
-  const dayPhase = getDayPhase(hour);
-  const sceneLabel = t(`home.scene.${dayPhase}` as TranslationKey);
-  const heroTheme = {
-    morning: "from-[#092d43] via-[#0b6476] to-[#2e92ab]",
-    afternoon: "from-[#162b4d] via-[#9a514b] to-[#df8d4c]",
-    night: "from-[#06162f] via-[#132d59] to-[#36386d]",
-  }[dayPhase];
+  // What is "now": the task in the block happening now, otherwise the first
+  // open card of today, otherwise the next block of the day.
+  const present = useMemo(() => {
+    const minute = now ?? 0;
+    const current = blocks.find((b) => b.startMinutes <= minute && minute < b.startMinutes + b.durationMinutes);
+    const currentTask = current?.taskId ? getTask(current.taskId) : undefined;
+    if (current && (!currentTask || currentTask.status !== "done")) return { block: current, task: currentTask };
+    const firstOpen = daily.find((t) => t.status !== "done");
+    if (firstOpen) return { block: undefined, task: firstOpen };
+    const upcoming = blocks.find((b) => b.startMinutes > minute);
+    if (upcoming) return { block: upcoming, task: upcoming.taskId ? getTask(upcoming.taskId) : undefined };
+    return null;
+  }, [blocks, daily, getTask, now]);
+
+  const upNext = useMemo(() => {
+    const minute = now ?? 0;
+    return blocks
+      .filter((b) => b.startMinutes > minute && b.id !== present?.block?.id)
+      .filter((b) => !b.taskId || getTask(b.taskId)?.status !== "done")
+      .slice(0, 2);
+  }, [blocks, getTask, now, present]);
+
+  const stats = useMemo(() => {
+    const days = Array.from({ length: 7 }, (_, i) => addDaysISO(today, i - 6));
+    const doneOn = (d: string) => tasks.filter((t) => t.status === "done" && t.completedAt?.slice(0, 10) === d).length;
+    const minutesOn = (d: string) => focusLog.filter((l) => l.date === d).reduce((s, l) => s + l.minutes, 0);
+    const perDay = days.map((d) => ({ date: d, done: doneOn(d), minutes: minutesOn(d) }));
+    return {
+      perDay,
+      weekDone: perDay.reduce((s, d) => s + d.done, 0),
+      weekMinutes: perDay.reduce((s, d) => s + d.minutes, 0),
+      todayDone: doneOn(today),
+      todayMinutes: minutesOn(today),
+    };
+  }, [focusLog, tasks, today]);
+
+  if (!ready) return <div className="oq-panel h-[60vh] rounded-[28px]" />;
+
+  const hour = now === null ? 9 : Math.floor(now / 60);
+  const greeting = hour < 12 ? copy.morning : hour < 18 ? copy.afternoon : copy.evening;
+  const firstName = user?.name?.split(" ")[0];
+  const note = copy.notes[new Date(`${today}T12:00:00`).getDate() % copy.notes.length];
+
+  const toggle = (task: Task) => {
+    playUiSound(task.status === "done" ? "uncomplete" : "complete");
+    toggleDone(task.id);
+  };
 
   return (
-    <main className="mx-auto max-w-7xl pb-10">
-      <section className={`relative overflow-hidden rounded-[2rem] bg-gradient-to-br ${heroTheme} px-6 py-7 text-white shadow-xl shadow-teal-950/15 transition-all duration-700 motion-reduce:transition-none md:px-8 md:py-8 ${transitionClass}`}>
-        <GreetingSkyScene phase={dayPhase} ariaLabel={sceneLabel} />
-        <div className="pointer-events-none absolute -right-20 -top-32 h-80 w-80 rounded-full bg-cyan-200/20 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-0 left-1/3 h-32 w-2/3 rounded-full bg-teal-300/10 blur-3xl" />
-        <div className="relative z-10 max-w-xl py-1 pr-16 sm:pr-0">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/80 backdrop-blur-sm">
-            {greetingIcon}
-            <span>{todayLabel}</span>
+    <div className="grid gap-5 lg:grid-cols-12">
+      {/* 1. The present: greeting, what to do now, and the shape of the day. */}
+      <Panel className="lg:col-span-12">
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
+          <div className="min-w-0">
+            <Eyebrow>{formatLongDate(today, dateLocale)}</Eyebrow>
+            <h1 className="font-moment mt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+              {greeting}
+              {firstName ? `, ${firstName}` : ""}.
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">{copy.todaySentence(stats.todayDone, stats.todayMinutes)}</p>
+
+            <div className="mt-8 rounded-3xl border border-primary/25 bg-primary/[0.07] p-5 sm:p-6">
+              {present?.task || present?.block ? (
+                <>
+                  <div className="flex items-center gap-2">
+                    <span className="relative flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full rounded-full bg-primary opacity-60 motion-safe:animate-ping" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+                    </span>
+                    <Eyebrow className="text-primary">{copy.now}</Eyebrow>
+                    {present.block && (
+                      <span className="text-xs text-muted-foreground">
+                        {minutesToTimeLabel(present.block.startMinutes)} –{" "}
+                        {minutesToTimeLabel(present.block.startMinutes + present.block.durationMinutes)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-3 flex items-start gap-3">
+                    {present.task && (
+                      <span className="mt-1.5">
+                        <CompleteCheck
+                          done={present.task.status === "done"}
+                          onToggle={() => toggle(present.task!)}
+                          label={copy.markDone}
+                          size={22}
+                        />
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="font-moment text-2xl font-semibold leading-tight text-foreground sm:text-[28px]">
+                        {present.task?.title ?? present.block?.title}
+                      </p>
+                      {present.task && getCategory(present.task.categoryId) && (
+                        <p className="mt-1 text-sm text-muted-foreground">{getCategory(present.task.categoryId)?.name}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="mt-6 flex flex-wrap items-center gap-3">
+                    <Link
+                      href={present.task ? `/foco?task=${encodeURIComponent(present.task.id)}` : "/foco"}
+                      className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-[0_10px_30px_-12px_var(--oq-accent)] transition-transform duration-[var(--oq-dur-quick)] hover:brightness-105 active:scale-[0.97]"
+                    >
+                      <Play size={15} fill="currentColor" /> {copy.focusOnThis}
+                    </Link>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Eyebrow className="text-primary">{copy.now}</Eyebrow>
+                  <p className="font-moment mt-3 text-xl font-semibold text-foreground">{copy.nothingNow}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{copy.nothingNowHint}</p>
+                  <Link
+                    href="/rotina"
+                    className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-transform duration-[var(--oq-dur-quick)] active:scale-[0.97]"
+                  >
+                    {copy.planDay} <ArrowRight size={15} />
+                  </Link>
+                </>
+              )}
+            </div>
           </div>
-          <p className="mt-6 text-sm font-medium text-cyan-50/70">{getGreeting(hour, t)},</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
-            {firstName(user?.name, t("home.greeting.guest"))} <span className="inline-block origin-bottom-left transition-transform duration-300 hover:rotate-12">✦</span>
-          </h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-cyan-50/80 sm:text-base">
-            {t("home.description")}
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/rotina" className="group inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-900 shadow-lg shadow-slate-950/10 transition-all hover:-translate-y-0.5 hover:bg-cyan-50">
-              {t("home.openRoutine")}
-              <ArrowRight size={17} className="transition-transform group-hover:translate-x-0.5" />
-            </Link>
-            <Link href="/jornada" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[0.08] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/[0.15]">
-              <BookHeart size={17} />
-              {t("home.openJournal")}
-            </Link>
-          </div>
+
+          <DayStrip blocks={blocks} now={now} getTask={getTask} copy={copy} upNextIds={upNext.map((b) => b.id)} />
         </div>
-      </section>
+      </Panel>
 
-      <section className={`mt-6 grid gap-5 lg:grid-cols-12 ${transitionClass}`} style={{ transitionDelay: "100ms" }}>
-        <div className="lg:col-span-4">
-          <WeatherCard />
-        </div>
-
-        <article className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900/80 lg:col-span-5">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-sm font-bold text-slate-900 dark:text-white">{t("home.snapshot.title")}</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t("home.snapshot.description")}</p>
-            </div>
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-teal-50 text-teal-700 dark:bg-teal-400/10 dark:text-teal-300">
-              <CircleDot size={20} />
-            </span>
-          </div>
-          <div className="mt-7 grid grid-cols-3 gap-3">
-            <div className="rounded-2xl bg-slate-50 px-3 py-3 dark:bg-white/[0.045]">
-              <p className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{overview.daily.length}</p>
-              <p className="mt-1 text-[11px] font-medium leading-4 text-slate-500 dark:text-slate-400">{t("home.snapshot.focusToday")}</p>
-            </div>
-            <div className="rounded-2xl bg-slate-50 px-3 py-3 dark:bg-white/[0.045]">
-              <p className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{overview.scheduledToday.length}</p>
-              <p className="mt-1 text-[11px] font-medium leading-4 text-slate-500 dark:text-slate-400">{t(overview.scheduledToday.length === 1 ? "home.snapshot.reservedOne" : "home.snapshot.reservedMany")}</p>
-            </div>
-            <div className="rounded-2xl bg-slate-50 px-3 py-3 dark:bg-white/[0.045]">
-              <p className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{overview.progressDone}</p>
-              <p className="mt-1 text-[11px] font-medium leading-4 text-slate-500 dark:text-slate-400">{t(overview.progressDone === 1 ? "home.snapshot.doneOne" : "home.snapshot.doneMany")}</p>
-            </div>
-          </div>
-          <Link href="/tasks" className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-teal-700 transition-colors hover:text-teal-600 dark:text-teal-300 dark:hover:text-teal-200">
-            {t("home.organizeTasks")} <ChevronRight size={16} />
-          </Link>
-        </article>
-
-        <article className="relative overflow-hidden rounded-3xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-rose-50 p-6 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-violet-400/15 dark:from-violet-500/10 dark:via-slate-900 dark:to-rose-500/10 lg:col-span-3">
-          <div className="flex items-center justify-between">
-            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-white/75 text-violet-700 shadow-sm dark:bg-white/10 dark:text-violet-300">
-              <Sparkles size={19} />
-            </span>
-            <button
-              type="button"
-              onClick={() => setQuoteIndex((index) => (index + 1) % DAILY_NOTES[locale].length)}
-              className="rounded-lg px-2 py-1 text-xs font-semibold text-violet-700 transition-colors hover:bg-white/75 dark:text-violet-300 dark:hover:bg-white/10"
-              aria-label={t("home.tip.next")}
-            >
-              {t("home.tip.next")}
-            </button>
-          </div>
-          <p className="mt-7 text-sm font-bold text-slate-900 dark:text-white">{t("home.tip.title")}</p>
-          <p key={quoteIndex} className="mt-2 text-sm leading-6 text-slate-600 animate-in fade-in duration-300 dark:text-slate-300">
-            “{DAILY_NOTES[locale][quoteIndex]}”
-          </p>
-        </article>
-      </section>
-
-      <section className={`mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)] ${transitionClass}`} style={{ transitionDelay: "170ms" }}>
-        <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-base font-bold text-slate-900 dark:text-white">{t("home.attention.title")}</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t("home.attention.description")}</p>
-            </div>
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-400/10 dark:text-blue-300">
-              <Clock3 size={20} />
-            </span>
-          </div>
-
-          {ready && overview.visibleTasks.length ? (
-            <ul className="mt-5 divide-y divide-slate-100 dark:divide-slate-800">
-              {overview.visibleTasks.map((task) => (
-                <TaskRow key={task.id} title={task.title} done={task.status === "done"} category={overview.categoryName(task.categoryId)} />
-              ))}
-            </ul>
-          ) : (
-            <div className="mt-6 rounded-2xl bg-slate-50 px-5 py-7 text-center dark:bg-white/[0.045]">
-              <CheckCircle2 className="mx-auto text-teal-500" size={28} />
-              <p className="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-200">{t("home.empty.title")}</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t("home.empty.description")}</p>
-            </div>
-          )}
-          <Link href="/tasks" className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-teal-700 transition-colors hover:text-teal-600 dark:text-teal-300 dark:hover:text-teal-200">
-            {t("home.viewAllTasks")} <ArrowRight size={16} />
-          </Link>
-        </article>
-
-        <article className="relative overflow-hidden rounded-3xl bg-[#102f43] p-6 text-white shadow-lg shadow-slate-950/10 dark:bg-[#0b1c30]">
-          <div className="pointer-events-none absolute -right-10 top-6 h-36 w-36 rounded-full bg-cyan-300/15 blur-2xl" />
-          <div className="pointer-events-none absolute -bottom-16 left-1/3 h-36 w-48 rounded-full bg-violet-400/15 blur-3xl" />
-          <div className="relative flex h-full flex-col">
-            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-white/10 text-cyan-100">
-              <Brain size={20} />
-            </span>
-            <p className="mt-5 text-base font-bold">{t("home.wellbeing.title")}</p>
-            <p className="mt-2 max-w-md text-sm leading-6 text-cyan-50/75">
-              {t("home.wellbeing.description")}
-            </p>
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Link href="/jornada" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-900 transition-all hover:-translate-y-0.5 hover:bg-cyan-50">
-                {t("home.wellbeing.checkIn")} <ArrowRight size={16} />
-              </Link>
-              <Link href="/insights" className="text-sm font-semibold text-cyan-50/85 underline-offset-4 transition-colors hover:text-white hover:underline">
-                {t("home.wellbeing.insights")}
-              </Link>
-            </div>
-          </div>
-        </article>
-      </section>
-
-      <section className={`mt-7 ${transitionClass}`} style={{ transitionDelay: "240ms" }}>
-        <div className="mb-4 flex items-end justify-between gap-4">
-          <div>
-            <p className="text-base font-bold text-slate-900 dark:text-white">{t("home.destination.title")}</p>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t("home.destination.description")}</p>
-          </div>
-          <Link href="/insights" className="hidden items-center gap-1 text-sm font-bold text-teal-700 transition-colors hover:text-teal-600 sm:inline-flex dark:text-teal-300 dark:hover:text-teal-200">
-            {t("home.destination.overview")} <ArrowRight size={16} />
+      {/* 2. Today's short list. */}
+      <Panel className="lg:col-span-7">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-base font-semibold text-foreground">{copy.today}</h2>
+          <Link href="/rotina" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+            {copy.organize} <ArrowRight size={14} />
           </Link>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {quickLinks.map((item) => <QuickAccessCard key={item.href} item={item} />)}
+        {daily.length === 0 ? (
+          <p className="mt-6 text-sm leading-relaxed text-muted-foreground">{copy.todayEmpty}</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-border/60">
+            {daily.map((task) => {
+              const done = task.status === "done";
+              const cat = getCategory(task.categoryId);
+              return (
+                <li key={task.id} className="flex items-center gap-3 py-3">
+                  <CompleteCheck done={done} onToggle={() => toggle(task)} label={copy.markDone} size={18} />
+                  <span className={`min-w-0 flex-1 truncate text-sm ${done ? "text-muted-foreground" : "text-foreground"}`}>
+                    <span className={`oq-strike ${done ? "oq-strike-on" : ""}`}>{task.title}</span>
+                  </span>
+                  {cat && <span className="hidden text-xs text-muted-foreground sm:inline">{cat.name}</span>}
+                  {!done && (
+                    <Link
+                      href={`/foco?task=${encodeURIComponent(task.id)}`}
+                      aria-label={`${copy.focusOnThis}: ${task.title}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/15 hover:text-primary"
+                    >
+                      <Play size={13} fill="currentColor" />
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
+
+      {/* 3. The week, said in a sentence, with one quiet chart. */}
+      <Panel className="flex flex-col lg:col-span-5">
+        <h2 className="text-base font-semibold text-foreground">{copy.week}</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          {copy.weekSentence(stats.weekDone, stats.weekMinutes)}
+        </p>
+        <WeekBars perDay={stats.perDay} dateLocale={dateLocale} label={copy.doneLabel} />
+        <p className="mt-auto border-t border-border/60 pt-4 text-sm italic leading-relaxed text-muted-foreground">
+          {note}
+        </p>
+      </Panel>
+    </div>
+  );
+}
+
+function DayStrip({
+  blocks,
+  now,
+  getTask,
+  copy,
+  upNextIds,
+}: {
+  blocks: ScheduleBlock[];
+  now: number | null;
+  getTask: (id: string) => Task | undefined;
+  copy: Copy;
+  upNextIds: string[];
+}) {
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center justify-between gap-3">
+        <Eyebrow>{copy.yourDay}</Eyebrow>
+        <Link href="/rotina" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+          {copy.openRoutine} <ArrowRight size={12} />
+        </Link>
+      </div>
+      {blocks.length === 0 ? (
+        <div className="mt-4 flex items-center gap-3 rounded-2xl border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
+          <CalendarClock size={18} className="shrink-0" />
+          {copy.emptyDay}
         </div>
-      </section>
+      ) : (
+        <ol className="relative mt-4 space-y-1 border-l border-border/70 pl-5">
+          {blocks.map((b) => {
+            const task = b.taskId ? getTask(b.taskId) : undefined;
+            const end = b.startMinutes + b.durationMinutes;
+            const minute = now ?? -1;
+            const isNow = b.startMinutes <= minute && minute < end;
+            const isPast = end <= minute || task?.status === "done";
+            const isNext = upNextIds.includes(b.id);
+            return (
+              <li key={b.id} className="relative py-1.5">
+                <span
+                  className={`absolute -left-[25px] top-3 h-2.5 w-2.5 rounded-full border-2 ${
+                    isNow ? "border-primary bg-primary" : isPast ? "border-border bg-border" : "border-primary/60 bg-transparent"
+                  }`}
+                />
+                <div className={`flex items-baseline gap-3 ${isPast && !isNow ? "opacity-50" : ""}`}>
+                  <span className="w-11 shrink-0 text-xs tabular-nums text-muted-foreground">
+                    {minutesToTimeLabel(b.startMinutes)}
+                  </span>
+                  <span
+                    className={`min-w-0 truncate text-sm ${
+                      isNow ? "font-semibold text-primary" : "text-foreground"
+                    } ${task?.status === "done" ? "line-through" : ""}`}
+                  >
+                    {task?.title ?? b.title}
+                  </span>
+                  {isNext && <span className="shrink-0 text-[11px] text-muted-foreground">· {copy.next}</span>}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
+  );
+}
 
-      <style>{`
-        .ocean-greeting-scene {
-          position: absolute;
-          inset: 0;
-          isolation: isolate;
-          overflow: hidden;
-          pointer-events: none;
-        }
-
-        .ocean-greeting-scene--morning {
-          background: linear-gradient(150deg, rgba(85, 208, 224, 0.44), rgba(19, 107, 137, 0.3) 55%, rgba(5, 50, 77, 0.18));
-        }
-
-        .ocean-greeting-scene--afternoon {
-          background: linear-gradient(150deg, rgba(255, 191, 102, 0.38), rgba(216, 108, 72, 0.28) 56%, rgba(42, 64, 102, 0.3));
-        }
-
-        .ocean-greeting-scene--night {
-          background: linear-gradient(150deg, rgba(72, 107, 187, 0.32), rgba(24, 48, 104, 0.26) 56%, rgba(7, 16, 43, 0.16));
-        }
-
-        .ocean-greeting-scene__glow {
-          position: absolute;
-          top: -34px;
-          right: 18px;
-          width: 154px;
-          height: 154px;
-          border-radius: 999px;
-          background: rgba(255, 232, 151, 0.36);
-          filter: blur(23px);
-          animation: ocean-home-glow 5.5s ease-in-out infinite;
-        }
-
-        .ocean-greeting-scene--afternoon .ocean-greeting-scene__glow {
-          top: 8px;
-          right: 0;
-          background: rgba(255, 157, 80, 0.43);
-        }
-
-        .ocean-greeting-scene--night .ocean-greeting-scene__glow {
-          top: -42px;
-          right: 34px;
-          background: rgba(153, 183, 255, 0.26);
-        }
-
-        .ocean-greeting-scene__sun,
-        .ocean-greeting-scene__moon {
-          position: absolute;
-          z-index: 2;
-          width: 72px;
-          height: 72px;
-          border-radius: 999px;
-        }
-
-        .ocean-greeting-scene__sun {
-          top: 30px;
-          right: 54px;
-          background: radial-gradient(circle at 36% 32%, #fffde1 0 9%, #ffe36d 35%, #ffc242 70%, #ff9f2e 100%);
-          box-shadow: 0 0 0 9px rgba(255, 231, 119, 0.12), 0 0 38px 8px rgba(255, 218, 94, 0.45);
-          animation: ocean-home-sun-float 5.4s ease-in-out infinite;
-        }
-
-        .ocean-greeting-scene--afternoon .ocean-greeting-scene__sun {
-          top: 57px;
-          right: 51px;
-          background: radial-gradient(circle at 36% 32%, #fff3c4 0 7%, #ffd35c 29%, #ff9b38 66%, #ef6f43 100%);
-          box-shadow: 0 0 0 9px rgba(255, 180, 92, 0.11), 0 0 38px 8px rgba(255, 133, 68, 0.42);
-        }
-
-        .ocean-greeting-scene__rays {
-          position: absolute;
-          z-index: 1;
-          top: 66px;
-          right: 89px;
-          width: 0;
-          height: 0;
-          animation: ocean-home-rays-turn 16s linear infinite;
-        }
-
-        .ocean-greeting-scene--afternoon .ocean-greeting-scene__rays {
-          top: 93px;
-          right: 87px;
-        }
-
-        .ocean-greeting-scene__rays span {
-          position: absolute;
-          width: 2px;
-          height: 14px;
-          border-radius: 999px;
-          background: rgba(255, 246, 183, 0.92);
-          box-shadow: 0 0 8px rgba(255, 235, 128, 0.75);
-          animation: ocean-home-ray-pulse 2.6s ease-in-out infinite;
-        }
-
-        .ocean-greeting-scene__rays span:nth-child(2n) {
-          animation-delay: -1.2s;
-        }
-
-        .ocean-greeting-scene--afternoon .ocean-greeting-scene__rays span {
-          background: rgba(255, 229, 175, 0.9);
-          box-shadow: 0 0 8px rgba(255, 179, 100, 0.75);
-        }
-
-        .ocean-greeting-scene__moon {
-          top: 27px;
-          right: 57px;
-          background: linear-gradient(135deg, #fffde9, #d6e8ff);
-          box-shadow: 0 0 0 9px rgba(197, 219, 255, 0.08), 0 0 38px 8px rgba(161, 188, 255, 0.28);
-          animation: ocean-home-moon-float 6.2s ease-in-out infinite;
-        }
-
-        .ocean-greeting-scene__moon span {
-          position: absolute;
-          top: -8px;
-          right: -14px;
-          width: 66px;
-          height: 66px;
-          border-radius: 999px;
-          background: #173463;
-          box-shadow: inset 0 0 18px rgba(18, 42, 86, 0.45);
-        }
-
-        .ocean-greeting-scene__stars i {
-          position: absolute;
-          z-index: 1;
-          display: block;
-          width: 4px;
-          height: 4px;
-          border-radius: 999px;
-          background: #f7fbff;
-          box-shadow: 0 0 9px 2px rgba(199, 220, 255, 0.78);
-          animation: ocean-home-twinkle 2.8s ease-in-out infinite;
-        }
-
-        .ocean-greeting-scene__stars i:nth-child(1) { top: 28px; left: 45px; }
-        .ocean-greeting-scene__stars i:nth-child(2) { top: 67px; left: 94px; width: 3px; height: 3px; animation-delay: -1.3s; }
-        .ocean-greeting-scene__stars i:nth-child(3) { top: 34px; left: 151px; width: 3px; height: 3px; animation-delay: -0.7s; }
-        .ocean-greeting-scene__stars i:nth-child(4) { top: 101px; left: 43px; width: 2px; height: 2px; animation-delay: -1.8s; }
-        .ocean-greeting-scene__stars i:nth-child(5) { top: 107px; right: 50px; width: 3px; height: 3px; animation-delay: -0.35s; }
-
-        .ocean-greeting-scene__cloud {
-          position: absolute;
-          z-index: 3;
-          height: 14px;
-          border-radius: 999px;
-          background: rgba(237, 251, 255, 0.34);
-          filter: blur(0.2px);
-        }
-
-        .ocean-greeting-scene__cloud::before,
-        .ocean-greeting-scene__cloud::after {
-          position: absolute;
-          bottom: 0;
-          border-radius: 999px 999px 0 0;
-          background: inherit;
-          content: "";
-        }
-
-        .ocean-greeting-scene__cloud::before {
-          left: 17%;
-          width: 31%;
-          height: 19px;
-        }
-
-        .ocean-greeting-scene__cloud::after {
-          right: 14%;
-          width: 40%;
-          height: 26px;
-        }
-
-        .ocean-greeting-scene__cloud--far {
-          top: 79px;
-          left: -23px;
-          width: 92px;
-          opacity: 0.45;
-          animation: ocean-home-cloud-drift 15s ease-in-out infinite alternate;
-        }
-
-        .ocean-greeting-scene__cloud--near {
-          right: -20px;
-          bottom: 62px;
-          width: 122px;
-          opacity: 0.58;
-          animation: ocean-home-cloud-drift 18s ease-in-out -5s infinite alternate-reverse;
-        }
-
-        .ocean-greeting-scene--afternoon .ocean-greeting-scene__cloud {
-          background: rgba(255, 229, 211, 0.35);
-        }
-
-        .ocean-greeting-scene--night .ocean-greeting-scene__cloud {
-          background: rgba(181, 205, 255, 0.2);
-        }
-
-        .ocean-greeting-scene__wave {
-          position: absolute;
-          z-index: 4;
-          left: -11%;
-          width: 124%;
-          height: 86px;
-          border-radius: 50% 50% 0 0 / 34% 34% 0 0;
-          transform-origin: center bottom;
-        }
-
-        .ocean-greeting-scene__wave--back {
-          bottom: -49px;
-          background: rgba(30, 182, 192, 0.25);
-          transform: rotate(-3deg);
-          animation: ocean-home-wave-back 8.5s ease-in-out infinite;
-        }
-
-        .ocean-greeting-scene__wave--front {
-          bottom: -60px;
-          background: linear-gradient(90deg, rgba(7, 75, 108, 0.6), rgba(48, 193, 190, 0.42), rgba(9, 84, 131, 0.6));
-          transform: rotate(2.5deg);
-          animation: ocean-home-wave-front 7s ease-in-out infinite;
-        }
-
-        .ocean-greeting-scene--afternoon .ocean-greeting-scene__wave--back { background: rgba(44, 172, 180, 0.24); }
-        .ocean-greeting-scene--afternoon .ocean-greeting-scene__wave--front { background: linear-gradient(90deg, rgba(21, 71, 107, 0.62), rgba(39, 163, 177, 0.42), rgba(30, 85, 125, 0.66)); }
-        .ocean-greeting-scene--night .ocean-greeting-scene__wave--back { background: rgba(73, 119, 207, 0.22); }
-        .ocean-greeting-scene--night .ocean-greeting-scene__wave--front { background: linear-gradient(90deg, rgba(6, 37, 91, 0.72), rgba(51, 112, 184, 0.42), rgba(12, 45, 102, 0.74)); }
-
-        @keyframes ocean-home-glow {
-          0%, 100% { opacity: 0.65; transform: scale(0.94); }
-          50% { opacity: 1; transform: scale(1.08); }
-        }
-
-        @keyframes ocean-home-sun-float {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-6px); }
-        }
-
-        @keyframes ocean-home-moon-float {
-          0%, 100% { transform: translateY(0) rotate(-5deg); }
-          50% { transform: translateY(-5px) rotate(2deg); }
-        }
-
-        @keyframes ocean-home-rays-turn {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-
-        @keyframes ocean-home-ray-pulse {
-          0%, 100% { opacity: 0.55; }
-          50% { opacity: 1; }
-        }
-
-        @keyframes ocean-home-twinkle {
-          0%, 100% { opacity: 0.35; transform: scale(0.75); }
-          50% { opacity: 1; transform: scale(1.35); }
-        }
-
-        @keyframes ocean-home-cloud-drift {
-          from { transform: translateX(-7px); }
-          to { transform: translateX(12px); }
-        }
-
-        @keyframes ocean-home-wave-back {
-          0%, 100% { transform: rotate(-3deg) translateX(-2%); }
-          50% { transform: rotate(-1deg) translateX(2%); }
-        }
-
-        @keyframes ocean-home-wave-front {
-          0%, 100% { transform: rotate(2.5deg) translateX(1%); }
-          50% { transform: rotate(0.5deg) translateX(-2%); }
-        }
-
-        @media (max-width: 1023px) {
-          .ocean-greeting-scene__cloud--far { left: 8%; }
-          .ocean-greeting-scene__cloud--near { right: 5%; }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .ocean-greeting-scene *,
-          .ocean-greeting-scene {
-            animation: none !important;
-            transition: none !important;
-          }
-        }
-      `}</style>
-    </main>
+function WeekBars({
+  perDay,
+  dateLocale,
+  label,
+}: {
+  perDay: { date: string; done: number; minutes: number }[];
+  dateLocale: string;
+  label: string;
+}) {
+  const max = Math.max(1, ...perDay.map((d) => d.done));
+  return (
+    <div className="mt-6 mb-6 flex h-28 items-end gap-2" role="img" aria-label={perDay.map((d) => `${d.date}: ${d.done} ${label}`).join(", ")}>
+      {perDay.map((d, i) => {
+        const isToday = i === perDay.length - 1;
+        const h = d.done === 0 ? 4 : Math.max(10, Math.round((d.done / max) * 88));
+        return (
+          <div key={d.date} className="flex flex-1 flex-col items-center gap-2">
+            <span className="text-[11px] tabular-nums text-muted-foreground">{d.done || ""}</span>
+            <span
+              className={`w-full max-w-[28px] rounded-full transition-[height] duration-[var(--oq-dur-calm)] ease-[var(--oq-ease-out)] ${
+                isToday ? "bg-primary" : "bg-primary/35"
+              }`}
+              style={{ height: h }}
+            />
+            <span className={`text-[11px] ${isToday ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+              {new Intl.DateTimeFormat(dateLocale, { weekday: "narrow" }).format(new Date(`${d.date}T12:00:00`))}
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }

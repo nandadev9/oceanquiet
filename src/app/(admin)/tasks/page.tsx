@@ -3,8 +3,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Check,
-  ChevronRight,
-  Home,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -16,7 +14,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import DropSlot from "@/components/ocean/DropSlot";
-import OceanAssistant from "@/components/ocean/OceanAssistant";
+import Panel, { PageIntro } from "@/components/ocean/Panel";
 import { OceanPage } from "@/components/ocean/OceanStyles";
 import TaskCard from "@/components/ocean/TaskCard";
 import TaskModal from "@/components/ocean/TaskModal";
@@ -39,7 +37,7 @@ const TASK_PAGE_COPY: Record<Locale, Record<string, string>> = {
 };
 
 export default function TarefasPage() {
-  const { locale, t } = useI18n();
+  const { locale } = useI18n();
   const copy = TASK_PAGE_COPY[locale];
   const {
     ready,
@@ -164,17 +162,17 @@ export default function TarefasPage() {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOverCol((c) => (c === cat.id ? null : c));
         }}
         data-drop-zone={`category-${cat.id}`}
-        className={`rounded-2xl border bg-white transition-colors duration-[var(--oq-dur-base)] ease-[var(--oq-ease-out)] flex flex-col dark:bg-white/[0.03] ${
-          isOver ? "border-primary/60 bg-primary/[0.05]" : "border-gray-200 dark:border-gray-800"
+        className={`mb-5 break-inside-avoid rounded-3xl p-2 transition-[background-color,box-shadow] duration-[var(--oq-dur-base)] ease-[var(--oq-ease-out)] ${
+          isOver ? "bg-primary/[0.06] ring-2 ring-primary/40" : ""
         }`}
       >
-        <div className="flex items-center justify-between px-4 py-3.5 border-b border-gray-100 dark:border-gray-800">
+        <div className="flex items-center justify-between px-2 pb-2 pt-1">
           <div className="flex items-center gap-2 min-w-0">
             <span className={`h-2.5 w-2.5 rounded-full flex-shrink-0 ${cat.color.dot}`} />
-            <h3 className="text-sm font-bold text-gray-800 truncate dark:text-white/90" title={cat.name}>
+            <h3 className="text-[15px] font-semibold text-foreground truncate" title={cat.name}>
               {cat.name}
             </h3>
-            <span className="text-xs font-semibold text-gray-400 bg-gray-50 dark:bg-white/5 rounded-full px-1.5 flex-shrink-0">
+            <span className="text-xs tabular-nums text-muted-foreground flex-shrink-0">
               {catTasks.length}
             </span>
           </div>
@@ -189,7 +187,7 @@ export default function TarefasPage() {
           />
         </div>
 
-        <div className="oq-scroll p-3 space-y-2.5 min-h-[80px] max-h-[420px] overflow-y-auto">
+        <div className="space-y-2">
           <AnimatePresence initial={false}>
             {catTasks.map((task) => (
               <TaskCard
@@ -220,7 +218,7 @@ export default function TarefasPage() {
           ) : (
             <button
               onClick={() => startAddTask(cat.id)}
-              className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-gray-300 py-2.5 text-xs font-medium text-gray-400 hover:text-primary hover:border-primary/40 transition-colors dark:border-gray-700"
+              className="w-full flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
             >
               <Plus size={13} /> {copy.newTask}
             </button>
@@ -231,9 +229,9 @@ export default function TarefasPage() {
   };
 
   const renderAddCategoryCard = () => (
-    <div className="rounded-2xl border border-dashed border-gray-300 bg-white/50 flex items-center justify-center min-h-[120px] p-3 dark:border-gray-700 dark:bg-white/[0.02]">
+    <div className="inline-flex items-center">
       {addingCategory ? (
-        <div className="w-full">
+        <div className="flex items-center gap-2">
           <input
             autoFocus
             value={newCatName}
@@ -244,9 +242,9 @@ export default function TarefasPage() {
               if (e.key === "Escape") setAddingCategory(false);
             }}
             placeholder={copy.newCategory}
-            className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-primary mb-2 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+            className="w-40 text-sm rounded-full border border-border bg-transparent px-3 py-1.5 text-foreground outline-none focus:border-primary"
           />
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <button
               onClick={commitAddCategory}
               className="inline-flex items-center gap-1 text-xs font-medium text-primary-foreground bg-primary hover:bg-primary/85 rounded-md px-2.5 py-1.5"
@@ -261,7 +259,7 @@ export default function TarefasPage() {
       ) : (
         <button
           onClick={() => setAddingCategory(true)}
-          className="flex items-center gap-1.5 text-sm font-semibold text-gray-400 hover:text-primary transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-3.5 py-2 text-sm font-medium text-muted-foreground hover:border-primary/50 hover:text-primary transition-colors"
         >
           <Plus size={16} /> {copy.category}
         </button>
@@ -272,8 +270,8 @@ export default function TarefasPage() {
   const renderCategoryList = (cat: Category) => {
     const catTasks = tasksForCategory(cat.id);
     return (
-      <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden dark:border-gray-800 dark:bg-white/[0.03]">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
+      <div>
+        <div className="flex items-center justify-between px-1 pb-3 border-b border-border/60">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className={`h-3 w-3 rounded-full flex-shrink-0 ${cat.color.dot}`} />
             {editingCatId === cat.id ? (
@@ -312,7 +310,7 @@ export default function TarefasPage() {
           </div>
         </div>
 
-        <div className="oq-scroll divide-y divide-gray-100 dark:divide-gray-800 max-h-[560px] overflow-y-auto">
+        <div className="divide-y divide-border/50">
           {catTasks.length === 0 && <p className="px-5 py-8 text-sm text-gray-400 text-center">{copy.emptyCategory}</p>}
           <AnimatePresence initial={false}>
             {catTasks.map((task) => (
@@ -350,32 +348,121 @@ export default function TarefasPage() {
   if (!ready) {
     return (
       <OceanPage>
-        <div className="h-64 rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]" />
+        <div className="oq-panel h-64 rounded-[28px]" />
       </OceanPage>
     );
   }
 
+  const toolbarActions = (
+        <div className="flex items-center gap-2 flex-shrink-0">
+      <button
+        onClick={() => setFavoritesOnly((v) => !v)}
+        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors ${
+          favoritesOnly
+            ? "border-amber-300 text-amber-600 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10"
+            : "border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
+        }`}
+        title={copy.favoritesOnly}
+      >
+        <Star size={15} fill={favoritesOnly ? "currentColor" : "none"} />
+      </button>
+      <div className="relative">
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowFilterMenu((v) => !v);
+          }}
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+            filtersActive
+              ? "border-primary/40 text-primary bg-primary/10 dark:border-primary/40 dark:bg-primary/10"
+              : "border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
+          }`}
+        >
+          <SlidersHorizontal size={15} />
+          {copy.filter}
+        </button>
+        {showFilterMenu && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute right-0 mt-1 w-64 rounded-xl border border-gray-200 bg-white shadow-lg p-3 z-10 space-y-3 dark:border-gray-700 dark:bg-gray-900"
+          >
+            <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 dark:bg-white/5 dark:border-gray-700">
+              <Search size={13} className="text-gray-400 flex-shrink-0" />
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={copy.keyword}
+                className="bg-transparent outline-none text-sm text-gray-700 placeholder:text-gray-400 w-full dark:text-white/90"
+              />
+            </div>
+            <div>
+              <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wide mb-1.5">{copy.due}</p>
+              {([["all", copy.all], ["with", copy.withDue], ["without", copy.withoutDue]] as const).map(([val, label]) => (
+                <label key={val} className="flex items-center gap-2 px-1 py-1 text-sm text-gray-600 cursor-pointer dark:text-gray-300">
+                  <input
+                    type="radio"
+                    name="dueFilter"
+                    checked={dueFilter === val}
+                    onChange={() => setDueFilter(val)}
+                    className="text-primary focus:ring-ring"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <div>
+              <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wide mb-1.5">{copy.status}</p>
+              <label className="flex items-center gap-2 px-1 py-1 text-sm text-gray-600 cursor-pointer dark:text-gray-300">
+                <input
+                  type="radio"
+                  name="statusFilter"
+                  checked={statusFilter === "all"}
+                  onChange={() => setStatusFilter("all")}
+                  className="text-primary focus:ring-ring"
+                />
+                {copy.all}
+              </label>
+              {(Object.keys(STATUS_META) as TaskStatus[]).map((key) => (
+                <label key={key} className="flex items-center gap-2 px-1 py-1 text-sm text-gray-600 cursor-pointer dark:text-gray-300">
+                  <input
+                    type="radio"
+                    name="statusFilter"
+                    checked={statusFilter === key}
+                    onChange={() => setStatusFilter(key)}
+                    className="text-primary focus:ring-ring"
+                  />
+                  {copy[key]}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+      <button
+        onClick={openCreate}
+        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/85 transition-colors"
+      >
+        <Plus size={16} />
+        {copy.newTask}
+      </button>
+    </div>
+  );
+
   return (
     <OceanPage>
-      <div className="flex items-center justify-between mb-3">
-        <h1 className="text-xl font-extrabold text-gray-800 tracking-tight dark:text-white/90">{copy.title}</h1>
-        <div className="flex items-center gap-1.5 text-xs text-gray-400">
-          <Home size={12} />
-          <span>{t("navigation.home")}</span>
-          <ChevronRight size={12} />
-          <span className="text-gray-500 font-semibold dark:text-gray-300">{copy.title}</span>
-        </div>
-      </div>
-      <OceanAssistant>
-        {copy.assistant}
-      </OceanAssistant>
+      <PageIntro
+        title={copy.title}
+        hint={copy.assistant}
+        actions={toolbarActions}
+      />
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-3 mb-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3 dark:border-gray-800 dark:bg-white/[0.03]">
+      <Panel className="!p-4 sm:!p-6">
+      <div className="mb-6 flex flex-col gap-3 border-b border-border/60 pb-4">
         <div className="flex flex-wrap items-center gap-1">
           <button
             onClick={() => setActiveFilter("all")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
-              activeFilter === "all" ? "bg-gray-100 text-gray-800 dark:bg-white/10 dark:text-white" : "text-gray-500 hover:bg-gray-50 dark:hover:bg-white/5"
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-colors ${
+              activeFilter === "all" ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-muted"
             }`}
           >
             {copy.all}
@@ -388,8 +475,8 @@ export default function TarefasPage() {
               key={cat.id}
               onClick={() => setActiveFilter(cat.id)}
               title={cat.name}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors max-w-[160px] ${
-                activeFilter === cat.id ? "bg-gray-100 text-gray-800 dark:bg-white/10 dark:text-white" : "text-gray-500 hover:bg-gray-50 dark:hover:bg-white/5"
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-colors max-w-[160px] ${
+                activeFilter === cat.id ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-muted"
               }`}
             >
               <span className={`h-1.5 w-1.5 rounded-full flex-shrink-0 ${cat.color.dot}`} />
@@ -399,110 +486,19 @@ export default function TarefasPage() {
               </span>
             </button>
           ))}
+          {renderAddCategoryCard()}
         </div>
 
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <button
-            onClick={() => setFavoritesOnly((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors ${
-              favoritesOnly
-                ? "border-amber-300 text-amber-600 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10"
-                : "border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
-            }`}
-            title={copy.favoritesOnly}
-          >
-            <Star size={15} fill={favoritesOnly ? "currentColor" : "none"} />
-          </button>
-          <div className="relative">
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowFilterMenu((v) => !v);
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2.5 text-sm font-semibold transition-colors ${
-                filtersActive
-                  ? "border-primary/40 text-primary bg-primary/10 dark:border-primary/40 dark:bg-primary/10"
-                  : "border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
-              }`}
-            >
-              <SlidersHorizontal size={15} />
-              {copy.filter}
-            </button>
-            {showFilterMenu && (
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="absolute right-0 mt-1 w-64 rounded-xl border border-gray-200 bg-white shadow-lg p-3 z-10 space-y-3 dark:border-gray-700 dark:bg-gray-900"
-              >
-                <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 dark:bg-white/5 dark:border-gray-700">
-                  <Search size={13} className="text-gray-400 flex-shrink-0" />
-                  <input
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={copy.keyword}
-                    className="bg-transparent outline-none text-sm text-gray-700 placeholder:text-gray-400 w-full dark:text-white/90"
-                  />
-                </div>
-                <div>
-                  <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wide mb-1.5">{copy.due}</p>
-                  {([["all", copy.all], ["with", copy.withDue], ["without", copy.withoutDue]] as const).map(([val, label]) => (
-                    <label key={val} className="flex items-center gap-2 px-1 py-1 text-sm text-gray-600 cursor-pointer dark:text-gray-300">
-                      <input
-                        type="radio"
-                        name="dueFilter"
-                        checked={dueFilter === val}
-                        onChange={() => setDueFilter(val)}
-                        className="text-primary focus:ring-ring"
-                      />
-                      {label}
-                    </label>
-                  ))}
-                </div>
-                <div>
-                  <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wide mb-1.5">{copy.status}</p>
-                  <label className="flex items-center gap-2 px-1 py-1 text-sm text-gray-600 cursor-pointer dark:text-gray-300">
-                    <input
-                      type="radio"
-                      name="statusFilter"
-                      checked={statusFilter === "all"}
-                      onChange={() => setStatusFilter("all")}
-                      className="text-primary focus:ring-ring"
-                    />
-                    {copy.all}
-                  </label>
-                  {(Object.keys(STATUS_META) as TaskStatus[]).map((key) => (
-                    <label key={key} className="flex items-center gap-2 px-1 py-1 text-sm text-gray-600 cursor-pointer dark:text-gray-300">
-                      <input
-                        type="radio"
-                        name="statusFilter"
-                        checked={statusFilter === key}
-                        onChange={() => setStatusFilter(key)}
-                        className="text-primary focus:ring-ring"
-                      />
-                      {copy[key]}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-          <button
-            onClick={openCreate}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/85 transition-colors"
-          >
-            <Plus size={16} />
-            {copy.newTask}
-          </button>
-        </div>
       </div>
 
       {activeFilter === "all" ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <div className="columns-1 gap-5 md:columns-2 2xl:columns-3">
           {categories.map(renderColumn)}
-          {renderAddCategoryCard()}
         </div>
       ) : (
         <div className="w-full">{activeCategory && renderCategoryList(activeCategory)}</div>
       )}
+      </Panel>
 
       <TaskModal
         isOpen={modalOpen}

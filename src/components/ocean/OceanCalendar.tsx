@@ -116,7 +116,7 @@ export default function OceanCalendar() {
   const onResize = (info: EventResizeDoneArg) => persistTimes(info.event.id, info.event.start, info.event.end);
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-900/60">
+    <div className="oq-panel overflow-hidden rounded-[28px]">
       <style>{`
         .oq-calendar .fc.fc-media-screen { min-height: 0 !important; }
         .oq-calendar .fc-toolbar.fc-header-toolbar {

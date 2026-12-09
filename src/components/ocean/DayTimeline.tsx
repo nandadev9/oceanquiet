@@ -305,7 +305,7 @@ export default function DayTimeline({ date, onDateChange, onOpenTask }: DayTimel
 
   return (
     <section ref={sectionRef} className="flex flex-col min-h-0 min-w-0 h-[560px] xl:h-full">
-      <header className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-gray-100 dark:border-gray-800">
+      <header className="flex items-center justify-between gap-2 px-5 py-4 border-b border-border/60">
         <div className="min-w-0">
           <h2 className={`text-sm font-bold ${isPast ? "text-gray-400 dark:text-gray-500" : "text-gray-800 dark:text-white/90"}`}>
             {t("routine.dailyRoutine")}

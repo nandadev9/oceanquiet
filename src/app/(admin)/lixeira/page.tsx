@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Home, RotateCcw, Trash2 } from "lucide-react";
+import { RotateCcw, Trash2 } from "lucide-react";
+import { PageIntro } from "@/components/ocean/Panel";
 import { OceanPage } from "@/components/ocean/OceanStyles";
 import StatusBadge from "@/components/ocean/StatusBadge";
 import TaskModal from "@/components/ocean/TaskModal";
@@ -17,7 +18,7 @@ const TRASH_COPY: Record<Locale, Record<string, string>> = {
 };
 
 export default function LixeiraPage() {
-  const { dateLocale, locale, t } = useI18n();
+  const { dateLocale, locale } = useI18n();
   const copy = TRASH_COPY[locale];
   const { ready, trashTasks, getCategory, restoreTask, deleteForever, emptyTrash } = useTasks();
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
@@ -32,39 +33,30 @@ export default function LixeiraPage() {
   if (!ready) {
     return (
       <OceanPage>
-        <div className="h-64 rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]" />
+        <div className="oq-panel h-64 rounded-[28px]" />
       </OceanPage>
     );
   }
 
   return (
     <OceanPage>
-      <div className="flex items-center justify-between mb-3">
-        <h1 className="text-xl font-extrabold text-gray-800 tracking-tight dark:text-white/90">{copy.title}</h1>
-        <div className="flex items-center gap-1.5 text-xs text-gray-400">
-          <Home size={12} />
-          <span>{t("navigation.home")}</span>
-          <ChevronRight size={12} />
-          <span className="text-gray-500 font-semibold dark:text-gray-300">{copy.title}</span>
-        </div>
-      </div>
-
-      <div className="rounded-2xl border border-gray-200 bg-white p-3 mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 dark:border-gray-800 dark:bg-white/[0.03]">
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          {copy.description}
-        </p>
+      <PageIntro
+        title={copy.title}
+        hint={copy.description}
+        actions={
         <button
           onClick={handleEmpty}
           disabled={trashTasks.length === 0}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-200 px-3.5 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-rose-500/30 dark:hover:bg-rose-500/10"
+          className="inline-flex items-center justify-center gap-1.5 rounded-full border border-rose-300/60 px-4 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-rose-500/30 dark:hover:bg-rose-500/10"
         >
           <Trash2 size={15} />
           {copy.clear}
         </button>
-      </div>
+        }
+      />
 
       {trashTasks.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-gray-200 bg-white py-16 text-center dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="oq-panel rounded-[28px] py-16 text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-gray-50 text-gray-400 dark:bg-white/5">
             <Trash2 size={22} />
           </div>
@@ -72,15 +64,15 @@ export default function LixeiraPage() {
           <p className="text-xs text-gray-400 mt-1">{copy.emptyDescription}</p>
         </div>
       ) : (
-        <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden dark:border-gray-800 dark:bg-white/[0.03]">
-          <div className="oq-scroll divide-y divide-gray-100 dark:divide-gray-800">
+        <div className="oq-panel overflow-hidden rounded-[28px] p-2">
+          <div className="oq-scroll divide-y divide-border/50">
             {trashTasks.map((task) => {
               const cat = getCategory(task.categoryId);
               const days = task.archivedAt ? daysUntilPurge(task.archivedAt) : 0;
               return (
                 <div
                   key={task.id}
-                  className="flex items-center gap-3 px-5 py-3.5 hover:bg-gray-50/60 dark:hover:bg-white/[0.03]"
+                  className="flex items-center gap-3 px-5 py-3.5 rounded-2xl hover:bg-muted/60"
                 >
                   <button
                     onClick={() => {

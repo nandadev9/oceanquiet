@@ -42,7 +42,7 @@ export default function UserPlanCard() {
   const { t } = useI18n();
 
   return (
-    <section className="rounded-2xl border border-gray-200 p-5 dark:border-gray-800 lg:p-6">
+    <section className="oq-panel rounded-[28px] p-6 sm:p-7">
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex gap-3.5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">

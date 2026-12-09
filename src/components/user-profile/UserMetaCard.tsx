@@ -58,15 +58,15 @@ export default function UserMetaCard() {
   }
 
   return (
-    <section className="rounded-2xl border border-gray-200 p-5 dark:border-gray-800 lg:p-6">
-      <div className="flex flex-col items-center gap-5 sm:flex-row sm:text-left">
-        <div className="relative h-20 w-20 shrink-0">
+    <section className="oq-panel rounded-[28px] p-6 sm:p-7">
+      <div className="flex flex-col items-center gap-5 text-center">
+        <div className="relative h-24 w-24 shrink-0">
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={isProcessing}
             aria-label={t("profile.editPhoto")}
-            className="group relative h-20 w-20 overflow-hidden rounded-full border border-gray-200 bg-gray-100 transition focus:outline-none focus:ring-3 focus:ring-brand-500/30 disabled:cursor-wait dark:border-gray-800 dark:bg-gray-800"
+            className="group relative h-24 w-24 overflow-hidden rounded-full border border-gray-200 bg-gray-100 transition focus:outline-none focus:ring-3 focus:ring-brand-500/30 disabled:cursor-wait dark:border-gray-800 dark:bg-gray-800"
           >
             {/* A data URL is used here after the user crops their own image locally. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -92,14 +92,14 @@ export default function UserMetaCard() {
             tabIndex={-1}
           />
         </div>
-        <div className="min-w-0 text-center sm:text-left">
-          <h4 className="text-lg font-semibold text-gray-800 dark:text-white/90">
+        <div className="min-w-0 text-center">
+          <h4 className="font-moment text-xl font-semibold text-foreground">
             {userName}
           </h4>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
             {t("profile.personalSpace")}
           </p>
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:justify-start">
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
             <button
               type="button"
               onClick={() => inputRef.current?.click()}

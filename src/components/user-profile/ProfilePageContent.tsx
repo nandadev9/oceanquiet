@@ -6,18 +6,19 @@ import UserMetaCard from "./UserMetaCard";
 import UserPlanCard from "./UserPlanCard";
 import ProfileTrashCard from "./ProfileTrashCard";
 import { OceanPage } from "@/components/ocean/OceanStyles";
+import { PageIntro } from "@/components/ocean/Panel";
 
 export default function ProfilePageContent() {
   const { t } = useI18n();
 
   return (
     <OceanPage>
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] lg:p-6">
-        <h3 className="mb-5 text-lg font-semibold text-gray-800 dark:text-white/90 lg:mb-7">
-          {t("profile.title")}
-        </h3>
-        <div className="space-y-6">
+      <PageIntro title={t("profile.title")} />
+      <div className="grid gap-5 lg:grid-cols-[minmax(260px,1fr)_minmax(0,2fr)] lg:items-start">
+        <div className="lg:sticky lg:top-28">
           <UserMetaCard />
+        </div>
+        <div className="space-y-5">
           <UserInfoCard />
           <UserPlanCard />
           <ProfileTrashCard />

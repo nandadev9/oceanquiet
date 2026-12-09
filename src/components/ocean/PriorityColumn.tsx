@@ -66,21 +66,21 @@ export default function PriorityColumn({
       }}
       onDrop={handleDrop}
       data-drop-zone={board}
-      className={`flex flex-col min-h-[280px] xl:min-h-0 h-[360px] xl:h-full border-t xl:border-t-0 xl:border-l border-gray-100 dark:border-gray-800 transition-colors duration-[var(--oq-dur-base)] ease-[var(--oq-ease-out)] ${
-        over ? "bg-primary/[0.05]" : ""
+      className={`oq-panel flex flex-col rounded-[28px] transition-[background-color,box-shadow] duration-[var(--oq-dur-base)] ease-[var(--oq-ease-out)] ${
+        over ? "ring-2 ring-primary/50" : ""
       }`}
     >
-      <header className="flex items-center justify-between px-4 py-3.5 border-b border-gray-100 dark:border-gray-800">
+      <header className="flex items-center justify-between px-5 pt-5 pb-2">
         <div className="min-w-0">
-          <h2 className="text-sm font-bold text-gray-800 dark:text-white/90 truncate">{title}</h2>
+          <h2 className="text-base font-semibold text-foreground truncate">{title}</h2>
         </div>
-        <span className="text-xs font-semibold text-gray-400 bg-gray-50 dark:bg-white/5 rounded-full px-2 py-0.5 flex-shrink-0">
+        <span className="text-xs font-semibold tabular-nums text-muted-foreground bg-muted rounded-full px-2 py-0.5 flex-shrink-0">
           {tasks.length}
         </span>
       </header>
-      <div className="oq-scroll flex-1 overflow-y-auto p-3 space-y-2.5 min-h-[120px]">
+      <div className="px-3 pb-3 pt-1 space-y-2">
         {tasks.length === 0 && !carryingIn && (
-          <p className="text-xs text-gray-400 text-center px-3 py-8 leading-relaxed">
+          <p className="mx-2 rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm leading-relaxed text-muted-foreground">
             {emptyText ?? t("routine.dropTaskHere")}
           </p>
         )}

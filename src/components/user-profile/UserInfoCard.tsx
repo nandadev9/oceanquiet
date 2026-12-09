@@ -31,7 +31,7 @@ export default function UserInfoCard() {
   const { firstName, lastName } = getNameParts(user?.name);
 
   return (
-    <section className="rounded-2xl border border-gray-200 p-5 dark:border-gray-800 lg:p-6">
+    <section className="oq-panel rounded-[28px] p-6 sm:p-7">
       <div>
         <h4 className="text-lg font-semibold text-gray-800 dark:text-white/90">
           {t("profile.personalInformation")}

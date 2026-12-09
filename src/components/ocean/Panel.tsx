@@ -30,3 +30,30 @@ export function Eyebrow({ children, className }: { children: React.ReactNode; cl
     </p>
   );
 }
+
+/**
+ * The opening of every screen: a calm title in the moment voice and one line
+ * that says what the screen is for. Actions sit to the right on wide screens.
+ */
+export function PageIntro({
+  eyebrow,
+  title,
+  hint,
+  actions,
+}: {
+  eyebrow?: React.ReactNode;
+  title: React.ReactNode;
+  hint?: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <header className="mb-6 mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 px-1">
+      <div className="min-w-0 max-w-2xl">
+        {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+        <h1 className="font-moment mt-1.5 text-3xl font-semibold tracking-tight text-foreground sm:text-[34px]">{title}</h1>
+        {hint && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{hint}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </header>
+  );
+}

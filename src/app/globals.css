@@ -1060,3 +1060,15 @@ html[data-oq-theme-mode="dark"] :is(.oq-theme-sidebar, .oq-theme-header) :is(
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--oq-text) 6%, transparent), 0 24px 60px -36px rgba(0, 0, 0, 0.55);
   @apply backdrop-blur-[24px] backdrop-saturate-125;
 }
+
+/* Focus: when a block runs untouched, everything but the scene and the timer fades away. */
+.oq-focus-stage .oq-idle-hide {
+  transition: opacity 900ms var(--oq-ease-out);
+}
+.oq-focus-stage[data-idle] .oq-idle-hide {
+  opacity: 0;
+  pointer-events: none;
+}
+.oq-focus-stage[data-idle] {
+  cursor: none;
+}

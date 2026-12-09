@@ -104,6 +104,25 @@ export default function FocusStage() {
   const [showSettings, setShowSettings] = useState(false);
   const [loadedVideoThemeId, setLoadedVideoThemeId] = useState<FocusThemeId | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  // While a block runs and nobody touches anything, the interface steps back
+  // and leaves only the scene and the timer. Any movement brings it back.
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    if (!running) return;
+    let timer = window.setTimeout(() => setIdle(true), 6000);
+    const wake = () => {
+      setIdle(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setIdle(true), 6000);
+    };
+    const events = ["pointermove", "pointerdown", "keydown", "touchstart", "wheel"] as const;
+    events.forEach((e) => window.addEventListener(e, wake, { passive: true }));
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((e) => window.removeEventListener(e, wake));
+      setIdle(false);
+    };
+  }, [running]);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef(new AmbientEngine());
@@ -290,7 +309,8 @@ export default function FocusStage() {
   return (
     <div
       ref={stageRef}
-      className={`relative min-h-[560px] overflow-hidden text-white ${
+      data-idle={idle || undefined}
+      className={`oq-focus-stage relative min-h-[560px] overflow-hidden text-white ${
         fullscreen ? "h-dvh min-h-dvh" : "h-[calc(100dvh-76px)]"
       }`}
     >
@@ -324,7 +344,7 @@ export default function FocusStage() {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black/60 to-transparent" />
 
       <div className="relative z-10 flex h-full flex-col">
-        <header className="flex items-start justify-between gap-4 px-4 pt-5 sm:px-8">
+        <header className="oq-idle-hide flex items-start justify-between gap-4 px-4 pt-5 sm:px-8">
           <div className="min-w-0 max-w-xl">
             <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-white/70 [text-shadow:0_1px_8px_rgba(0,0,0,0.5)]">
               {t("focus.heading")}
@@ -409,7 +429,7 @@ export default function FocusStage() {
 
         <div className="oq-scroll flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-5 sm:px-8 lg:grid lg:grid-cols-[minmax(260px,330px)_1fr] lg:overflow-visible">
           {/* Today's cards: a small glass card that hugs its list, not a wall. */}
-          <aside className="oq-glass-dark order-2 flex max-h-[44dvh] flex-shrink-0 flex-col self-stretch overflow-hidden rounded-2xl lg:order-none lg:min-h-0 lg:max-h-full lg:self-start">
+          <aside className="oq-idle-hide oq-glass-dark order-2 flex max-h-[44dvh] flex-shrink-0 flex-col self-stretch overflow-hidden rounded-2xl lg:order-none lg:min-h-0 lg:max-h-full lg:self-start">
             <div className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-3.5">
               <h2 className="text-sm font-semibold">{t("focus.todayFocus")}</h2>
               <span className="text-[11px] text-white/55">{t("focus.openTasks", { count: openTasks.length })}</span>
@@ -473,7 +493,7 @@ export default function FocusStage() {
               </div>
             </div>
 
-            <div className="mt-6 flex items-center gap-2.5">
+            <div className="oq-idle-hide mt-6 flex items-center gap-2.5">
               <button
                 onClick={handleSkip}
                 className="oq-glass-dark flex h-11 w-11 items-center justify-center rounded-full transition-transform duration-[var(--oq-dur-quick)] hover:bg-white/15 active:scale-95"
@@ -510,7 +530,7 @@ export default function FocusStage() {
         </div>
 
         {/* Scenes: covers to switch the place you are focusing in. */}
-        <div className="px-4 pb-5 sm:px-8">
+        <div className="oq-idle-hide px-4 pb-5 sm:px-8">
           <div className="oq-scroll flex gap-2.5 overflow-x-auto pb-1" role="group" aria-label={t("themePicker.availableThemes")}>
             {FOCUS_THEMES.map((item) => {
               const active = item.id === theme.id;

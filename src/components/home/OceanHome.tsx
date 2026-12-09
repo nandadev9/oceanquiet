@@ -13,6 +13,7 @@ import { playUiSound } from "@/lib/ocean/ui-sound";
 import type { ScheduleBlock, Task } from "@/lib/ocean/types";
 import CompleteCheck from "@/components/ocean/CompleteCheck";
 import Panel, { Eyebrow } from "@/components/ocean/Panel";
+import DayRitual from "./DayRitual";
 
 /**
  * Home answers one question: "what now?". One panel shows the present (the
@@ -230,6 +231,9 @@ export default function OceanHome() {
 
   return (
     <div className="grid gap-5 lg:grid-cols-12">
+      {/* 0. Open or close the day, once a day, when it is the moment. */}
+      <DayRitual hour={now === null ? null : Math.floor(now / 60)} />
+
       {/* 1. The present: greeting, what to do now, and the shape of the day. */}
       <Panel className="lg:col-span-12">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
